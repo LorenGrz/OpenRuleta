@@ -61,9 +61,6 @@ export function PrizeResultModal({ prize, reducedMotion, onClose }: Props) {
         aria-labelledby={titleId}
         className="w-full max-w-md rounded-2xl border border-white/10 bg-[#1b1b1b] p-8 text-center shadow-2xl"
       >
-        <span aria-hidden className="mb-3 block text-4xl">
-          🎁
-        </span>
         <h3
           id={titleId}
           className="text-sm font-semibold uppercase tracking-[0.2em] text-[#abc7ff]"

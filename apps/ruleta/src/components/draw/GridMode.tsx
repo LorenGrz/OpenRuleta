@@ -106,7 +106,6 @@ export function GridMode({
   const winStyle: CSSProperties = {
     backgroundColor: drawModes.winColor,
     color: drawModes.winInk,
-    ["--draw-win" as string]: drawModes.winColor,
   };
 
   return (
@@ -129,7 +128,7 @@ export function GridMode({
             let tone = "bg-white/5 text-white/80";
             let style: CSSProperties | undefined;
             if (won) {
-              tone = "draw-win-pulse";
+              tone = "draw-win";
               style = winStyle;
             } else if (isCurrent) {
               // Only the card under the sweep lights up; the ones it already

@@ -9,30 +9,11 @@ body {
   background-color: #050505;
 }
 
-/* Draw modes: the winning card breathes in the configured win colour. */
-@keyframes draw-win-pulse {
-  0%,
-  100% {
-    box-shadow: 0 0 0 0 var(--draw-win);
-    transform: scale(1);
-  }
-  50% {
-    box-shadow: 0 0 28px 4px var(--draw-win);
-    transform: scale(1.06);
-  }
-}
-
-.draw-win-pulse {
-  animation: draw-win-pulse 1.4s ease-in-out infinite;
+/* Draw modes: the winning card stays in the configured win colour (set
+   inline), above its neighbours. No pulse, no glow. */
+.draw-win {
   position: relative;
   z-index: 1;
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .draw-win-pulse {
-    animation: none;
-    box-shadow: 0 0 0 3px var(--draw-win);
-  }
 }
 
 /* Plinko: the winning ball zooms in over the board. */

@@ -129,12 +129,11 @@ export function SlotMode({
               ? {
                   backgroundColor: drawModes.winColor,
                   color: drawModes.winInk,
-                  ["--draw-win" as string]: drawModes.winColor,
                 }
               : {}),
           };
           const tone = won
-            ? "draw-win-pulse border-transparent"
+            ? "draw-win border-transparent"
             : isSelected
               ? "border-transparent bg-primary text-white"
               : "border-white/10 bg-white/[0.06] text-white/85";

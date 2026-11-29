@@ -42,6 +42,7 @@ import {
 import { useSoundPreference } from "@/components/useSoundPreference";
 import { downloadCsv, toCsv } from "@/lib/csv";
 import { pickWinners } from "@/lib/pickWinners";
+import { redrawSlot } from "@/lib/redrawSlot";
 import { winnersCsvRows } from "@/lib/winnersByPrize";
 import { useWinnerNotification } from "@/lib/useWinnerNotification";
 import { useSoundEngine } from "@/lib/sound/useSoundEngine";
@@ -327,6 +328,23 @@ export function RuletaClient({ skipIds, setSkipIds }: Props) {
     }
     const w = poolRef.current[pendingIndexRef.current];
     if (w) setModalWinner(w);
+  }
+
+  // "Absent → redraw": the absentee joins the skipped (they survive a mode
+  // switch, like "remove and draw again") and only their place is redrawn.
+  function markAbsent(index: number) {
+    const batch = batchDraw.batch;
+    if (!batch || batchDraw.confirming) return;
+    const absent = batch.slots[index];
+    if (!absent) return;
+    setSkipIds((s) => new Set(s).add(absent.id));
+    // `skipIds` is not updated until the next render: exclude the absentee
+    // explicitly.
+    const absentIds = new Set(skipIds).add(absent.id);
+    batchDraw.replaceSlot(
+      index,
+      redrawSlot(batch.slots, index, activePool, absentIds)[index] ?? null,
+    );
   }
 
   async function confirmBatch() {
@@ -726,6 +744,7 @@ export function RuletaClient({ skipIds, setSkipIds }: Props) {
           error={batchDraw.error}
           reducedMotion={reducedMotion}
           onConfirm={confirmBatch}
+          onAbsent={markAbsent}
           onCancel={batchDraw.discard}
         />
       )}

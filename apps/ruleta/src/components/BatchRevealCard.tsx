@@ -1,7 +1,7 @@
 /* eslint-disable @next/next/no-img-element */
 "use client";
 
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 
 import { siteConfig } from "@openruleta/config";
 import { maskDoc } from "@openruleta/core";
@@ -10,6 +10,9 @@ import type { Participant, Prize } from "@/lib/api";
 
 const m = siteConfig.ruleta.batchDraw.messages;
 const doc = siteConfig.form.docField;
+
+const FOCUS_RING =
+  "focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-tint";
 
 const fill = (s: string, vars: Record<string, string | number>) =>
   Object.entries(vars).reduce(
@@ -37,19 +40,31 @@ function PrizeLogo({ src }: { src: string }) {
 }
 
 export type BatchRevealCardProps = {
-  participant: Participant;
+  /** The winner of this place, or null when it was redrawn with nobody left. */
+  participant: Participant | null;
   prize: Prize;
   /** 1-based place in the batch (draw order). */
   place: number;
   total: number;
   /** Entrance delay in ms, or null for no entrance animation (reduced motion). */
   enterDelayMs: number | null;
+  /**
+   * The place was redrawn after the reveal: a short swap-in instead of the
+   * dealt entrance, and focus lands on the new card (the old one, which held
+   * it, is gone).
+   */
+  redrawn?: boolean;
+  /** "Absent → redraw" for this place; no button without it. */
+  onAbsent?: () => void;
+  /** Disables the absent button (a confirm is in flight). */
+  confirming?: boolean;
 };
 
 /**
  * One winner of a batch, shaped like a raffle ticket: the person on top, the
  * prize on the stub below the perforation. Keyed by participant id in the
- * grid, so a replaced place remounts and plays its entrance again.
+ * grid, so a replaced place remounts and plays its entrance again. A place
+ * left empty by a redraw is a void ticket with the config message.
  */
 export function BatchRevealCard({
   participant,
@@ -57,26 +72,79 @@ export function BatchRevealCard({
   place,
   total,
   enterDelayMs,
+  redrawn = false,
+  onAbsent,
+  confirming = false,
 }: BatchRevealCardProps) {
+  const cardRef = useRef<HTMLLIElement>(null);
+  const absentRef = useRef<HTMLButtonElement>(null);
+
+  // `redrawn` never changes for a mounted card (keyed by participant), so
+  // this runs once: the card a redraw just put in takes over the focus.
+  useEffect(() => {
+    if (!redrawn) return;
+    (absentRef.current ?? cardRef.current)?.focus();
+  }, [redrawn]);
+
+  const animation =
+    enterDelayMs === null
+      ? ""
+      : redrawn
+        ? "batch-card-redraw"
+        : "batch-card-enter";
+  const placeNumber = (
+    <span
+      aria-hidden
+      className="text-sm font-semibold tabular-nums text-tint/60"
+    >
+      {place}
+    </span>
+  );
+
+  if (!participant) {
+    return (
+      <li
+        ref={cardRef}
+        tabIndex={-1}
+        aria-label={fill(m.cardAriaLabel, { n: place, total })}
+        className={`flex w-full flex-col gap-2 rounded-xl border border-dashed border-white/20 px-5 py-4 text-left sm:w-64 ${animation} ${FOCUS_RING}`}
+      >
+        {placeNumber}
+        <p className="text-sm leading-snug text-white/60">{m.emptySlot}</p>
+      </li>
+    );
+  }
+
   return (
     <li
+      ref={cardRef}
+      tabIndex={-1}
       aria-label={fill(m.cardAriaLabel, { n: place, total })}
       style={
-        enterDelayMs === null
+        enterDelayMs === null || redrawn
           ? undefined
           : { animationDelay: `${enterDelayMs}ms` }
       }
-      className={`relative flex w-full flex-col rounded-xl bg-white/5 text-left ring-1 ring-inset ring-white/10 sm:w-64 ${
-        enterDelayMs === null ? "" : "batch-card-enter"
-      }`}
+      className={`relative flex w-full flex-col rounded-xl bg-white/5 text-left ring-1 ring-inset ring-white/10 sm:w-64 ${animation} ${FOCUS_RING}`}
     >
       <div className="flex flex-1 flex-col gap-1 px-5 pb-4 pt-4">
-        <span
-          aria-hidden
-          className="text-sm font-semibold tabular-nums text-tint/60"
-        >
-          {place}
-        </span>
+        <div className="flex items-start justify-between gap-3">
+          {placeNumber}
+          {onAbsent && (
+            <button
+              ref={absentRef}
+              type="button"
+              onClick={onAbsent}
+              disabled={confirming}
+              aria-label={fill(m.absentRedrawAriaLabel, {
+                name: participant.name,
+              })}
+              className={`-mr-2 -mt-1 rounded-md px-2 py-1 text-xs font-medium text-white/60 ring-1 ring-inset ring-white/15 transition hover:bg-white/10 hover:text-white disabled:cursor-not-allowed disabled:opacity-40 ${FOCUS_RING}`}
+            >
+              {m.absentRedraw}
+            </button>
+          )}
+        </div>
         <p className="break-words text-2xl font-bold leading-tight text-white lg:text-3xl">
           {participant.name}
         </p>

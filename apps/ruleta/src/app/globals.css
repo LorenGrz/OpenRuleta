@@ -78,3 +78,26 @@ body {
     animation: none;
   }
 }
+
+/* Batch reveal: an absent winner's ticket flips over to the redrawn one. */
+@keyframes batch-card-redraw {
+  from {
+    opacity: 0;
+    transform: perspective(600px) rotateX(-55deg);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+.batch-card-redraw {
+  animation: batch-card-redraw 0.3s cubic-bezier(0.16, 1, 0.3, 1) both;
+  transform-origin: top center;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .batch-card-redraw {
+    animation: none;
+  }
+}

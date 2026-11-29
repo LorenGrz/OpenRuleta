@@ -89,8 +89,11 @@ type-checked. What lives here:
 - `ruleta.batchDraw.messages.*` — the batch draw (only shown when the
   catalog has prizes): prize selector and N input of the draw bar
   (`{name}`, `{left}`, `{max}` placeholders), the reveal modal (heading with
-  `{prize}` / `{n}`, card label, "Confirm all", cancel) and the confirm errors
-  by code (`out_of_stock`, `already_won`, anything else).
+  `{prize}` / `{n}`, card label, "Confirm all", cancel), the card's
+  "Absent → redraw" button (`absentRedraw`, its aria-label with `{name}`) and
+  the text of a place left empty when nobody is left to redraw (`emptySlot`),
+  and the confirm errors by code (`out_of_stock`, `already_won`, anything
+  else).
 - `ruleta.csv.{filenamePrefix,headers}` (winners export: name, email,
   document, prize — the name stored with the winner —, sponsor — from the
   catalog, empty for a free-text prize —, won_at) and the participants

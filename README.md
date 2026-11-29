@@ -239,7 +239,10 @@ which locks the prize and assigns everyone or no one, so a double click or a
 second tab can never give out more units than exist. With prizes loaded, the
 draw bar picks a prize and how many winners to draw (by default all the units
 left); the draw mode animates once, then every winner shows on a card and
-"Confirm all" gives them the prize together. With an empty catalog the wheel
+"Confirm all" gives them the prize together. A winner who is not there gets
+"Absent → redraw" on their card: only that place is drawn again (never someone
+already in the draw, a winner or an earlier absentee), and when nobody is left
+the draw is confirmed with the others. With an empty catalog the wheel
 works as before. See
 [ADR 0004](docs/decisions/0004-prize-catalog-batch-draw.md).
 

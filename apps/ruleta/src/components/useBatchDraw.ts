@@ -19,8 +19,9 @@ export const FREE_DRAW = "free";
 /**
  * A drawn batch awaiting confirmation. `slots` keeps the draw order (slot 0
  * is the winner the animation landed on); a place is addressed by its index.
+ * A place is `null` when it was redrawn with nobody left to draw.
  */
-export type Batch = { prize: Prize; slots: Participant[] };
+export type Batch = { prize: Prize; slots: (Participant | null)[] };
 
 export type ConfirmResult = "confirmed" | "failed" | "ignored";
 
@@ -32,13 +33,18 @@ export type BatchDraw = {
   /** True while the confirm request is in flight. */
   confirming: boolean;
   /** Puts a drawn batch on stage. */
-  open: (prize: Prize, slots: Participant[]) => void;
+  open: (prize: Prize, slots: Batch["slots"]) => void;
+  /**
+   * Puts `participant` (or an empty place) at `index`; clears `error`.
+   * Ignored while confirming or with no batch.
+   */
+  replaceSlot: (index: number, participant: Participant | null) => void;
   /** Drops the batch (nobody wins); ignored while confirming. */
   discard: () => void;
   /**
-   * Assigns the prize to every slot in one atomic call. `"ignored"` when
-   * there is no batch or a confirm is already in flight (double click).
-   * Keeps the batch on screen when it fails.
+   * Assigns the prize to every filled slot in one atomic call. `"ignored"`
+   * when there is no batch, every slot is empty, or a confirm is already in
+   * flight (double click). Keeps the batch on screen when it fails.
    */
   confirm: () => Promise<ConfirmResult>;
 };
@@ -51,7 +57,15 @@ function confirmErrorText(err: unknown): string {
   return m.errorConfirmFailed;
 }
 
-/** State of the batch reveal: open, discard and confirm (`/api/winners/batch`). */
+/** The participants of the places still filled, in draw order. */
+export function filledSlots(slots: Batch["slots"]): Participant[] {
+  return slots.filter((p): p is Participant => p !== null);
+}
+
+/**
+ * State of the batch reveal: open, replace a place, discard and confirm
+ * (`/api/winners/batch`).
+ */
 export function useBatchDraw(): BatchDraw {
   const [batch, setBatch] = useState<Batch | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -60,10 +74,26 @@ export function useBatchDraw(): BatchDraw {
   // still false, the ref does not.
   const inFlightRef = useRef(false);
 
-  const open = useCallback((prize: Prize, slots: Participant[]) => {
+  const open = useCallback((prize: Prize, slots: Batch["slots"]) => {
     setError(null);
     setBatch({ prize, slots });
   }, []);
+
+  const replaceSlot = useCallback(
+    (index: number, participant: Participant | null) => {
+      if (inFlightRef.current) return;
+      setError(null);
+      setBatch((current) => {
+        if (!current || index < 0 || index >= current.slots.length) {
+          return current;
+        }
+        const slots = [...current.slots];
+        slots[index] = participant;
+        return { ...current, slots };
+      });
+    },
+    [],
+  );
 
   const discard = useCallback(() => {
     if (inFlightRef.current) return;
@@ -73,13 +103,15 @@ export function useBatchDraw(): BatchDraw {
 
   const confirm = useCallback(async (): Promise<ConfirmResult> => {
     if (!batch || inFlightRef.current) return "ignored";
+    const winners = filledSlots(batch.slots);
+    if (winners.length === 0) return "ignored";
     inFlightRef.current = true;
     setConfirming(true);
     setError(null);
     try {
       await assignPrizeBatch(
         batch.prize.id,
-        batch.slots.map((p) => p.id),
+        winners.map((p) => p.id),
       );
       setBatch(null);
       return "confirmed";
@@ -92,7 +124,7 @@ export function useBatchDraw(): BatchDraw {
     }
   }, [batch]);
 
-  return { batch, error, confirming, open, discard, confirm };
+  return { batch, error, confirming, open, replaceSlot, discard, confirm };
 }
 
 export type BatchSetup = {

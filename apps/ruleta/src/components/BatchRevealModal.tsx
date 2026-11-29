@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useId, useRef } from "react";
+import { useCallback, useEffect, useId, useRef, useState } from "react";
 import confetti from "canvas-confetti";
 
 import { siteConfig } from "@openruleta/config";
@@ -8,6 +8,7 @@ import { siteConfig } from "@openruleta/config";
 import type { Participant, Prize } from "@/lib/api";
 
 import { BatchRevealCard } from "./BatchRevealCard";
+import { filledSlots } from "./useBatchDraw";
 import { useDialog } from "./useDialog";
 
 const m = siteConfig.ruleta.batchDraw.messages;
@@ -36,20 +37,26 @@ function widthClass(n: number): string {
 
 type Props = {
   prize: Prize;
-  /** The batch in draw order; the first is the winner the animation landed on. */
-  slots: Participant[];
+  /**
+   * The batch in draw order; the first is the winner the animation landed on.
+   * `null` = a place redrawn with nobody left to draw.
+   */
+  slots: (Participant | null)[];
   confirming: boolean;
   /** Message of the last failed confirm (the modal stays open). */
   error: string | null;
   reducedMotion: boolean;
   onConfirm: () => void;
+  /** "Absent → redraw" on the place at this index. */
+  onAbsent: (index: number) => void;
   /** Discards the batch: nobody wins. Also on Escape. */
   onCancel: () => void;
 };
 
 /**
  * Reveal of a batch draw: one ticket per winner, dealt in one after another,
- * then "Confirm all" (one atomic call) or cancel.
+ * then "Confirm all" (one atomic call) or cancel. Each ticket can be redrawn
+ * ("Absent → redraw"); only the replaced one animates again.
  */
 export function BatchRevealModal({
   prize,
@@ -58,8 +65,13 @@ export function BatchRevealModal({
   error,
   reducedMotion,
   onConfirm,
+  onAbsent,
   onCancel,
 }: Props) {
+  // Who was dealt on open: anyone else on stage came from a redraw.
+  const [dealtIds] = useState(
+    () => new Set(filledSlots(slots).map((p) => p.id)),
+  );
   const titleId = useId();
   const hintId = useId();
   const dialogRef = useRef<HTMLDivElement>(null);
@@ -98,7 +110,8 @@ export function BatchRevealModal({
     };
   }, [reducedMotion]);
 
-  const n = slots.length;
+  const places = slots.length;
+  const n = filledSlots(slots).length;
   const heading =
     n === 1
       ? fill(m.revealHeadingOne, { prize: prize.name })
@@ -113,7 +126,7 @@ export function BatchRevealModal({
         aria-labelledby={titleId}
         aria-describedby={hintId}
         aria-busy={confirming}
-        className={`flex max-h-[92vh] w-full ${widthClass(n)} flex-col rounded-2xl border border-white/10 bg-ink text-white shadow-2xl`}
+        className={`flex max-h-[92vh] w-full ${widthClass(places)} flex-col rounded-2xl border border-white/10 bg-ink text-white shadow-2xl`}
       >
         <header className="border-b border-white/10 px-6 py-4 text-center">
           <h3
@@ -129,18 +142,29 @@ export function BatchRevealModal({
 
         <div className="flex-1 overflow-y-auto px-6 py-6">
           <ol className="flex flex-wrap justify-center gap-4">
-            {slots.map((participant, i) => (
-              <BatchRevealCard
-                key={participant.id}
-                participant={participant}
-                prize={prize}
-                place={i + 1}
-                total={n}
-                enterDelayMs={
-                  reducedMotion ? null : Math.min(i, MAX_STAGGERED) * STAGGER_MS
-                }
-              />
-            ))}
+            {slots.map((participant, i) => {
+              const redrawn =
+                participant === null || !dealtIds.has(participant.id);
+              return (
+                <BatchRevealCard
+                  key={participant?.id ?? `empty-${i}`}
+                  participant={participant}
+                  prize={prize}
+                  place={i + 1}
+                  total={places}
+                  enterDelayMs={
+                    reducedMotion
+                      ? null
+                      : redrawn
+                        ? 0
+                        : Math.min(i, MAX_STAGGERED) * STAGGER_MS
+                  }
+                  redrawn={redrawn}
+                  onAbsent={participant ? () => onAbsent(i) : undefined}
+                  confirming={confirming}
+                />
+              );
+            })}
           </ol>
         </div>
 
@@ -162,7 +186,7 @@ export function BatchRevealModal({
             ref={confirmRef}
             type="button"
             onClick={onConfirm}
-            disabled={confirming}
+            disabled={confirming || n === 0}
             className={`rounded-lg bg-primary px-6 py-3 font-semibold text-white transition hover:bg-primary-hover disabled:cursor-not-allowed disabled:opacity-50 ${FOCUS_RING}`}
           >
             {confirming ? m.confirming : m.confirmAll}

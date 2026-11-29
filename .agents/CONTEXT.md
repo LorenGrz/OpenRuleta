@@ -48,8 +48,11 @@ See AGENTS.md for detected commands.
   draws with `lib/pickWinners.ts` (pure), the mode animates once to the first
   winner, then `BatchRevealModal` (one `BatchRevealCard` per slot) confirms all
   with `assignPrizeBatch`. Batch state (`Batch = { prize, slots }`, slots in
-  draw order) lives in `useBatchDraw`; strings under
-  `siteConfig.ruleta.batchDraw`.
+  draw order, `null` = empty place) lives in `useBatchDraw`; strings under
+  `siteConfig.ruleta.batchDraw`. "Absent → redraw" on a card adds the
+  absentee to `skipIds` and redraws only that place (`lib/redrawSlot.ts`,
+  pure: excludes the batch and the absentees); with nobody left the place is
+  empty and "Confirm all" sends the filled ones (disabled with none).
 - `WinnersModal` groups winners by catalog prize once one has a `prizeId`
   (`groupWinnersByPrize` in `lib/winnersByPrize.ts`): every prize in
   `sortOrder` with `quantity - remaining`/`quantity`, including prizes nobody

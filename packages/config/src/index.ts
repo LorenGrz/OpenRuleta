@@ -280,6 +280,12 @@ export type BatchDrawConfig = {
     revealHint: string;
     /** Accessible name of a card. Placeholders: {n} (place), {total}. */
     cardAriaLabel: string;
+    /** Card button: the winner is not here, draw someone else for that place. */
+    absentRedraw: string;
+    /** Accessible name of that button. Placeholder: {name}. */
+    absentRedrawAriaLabel: string;
+    /** A redrawn place with nobody left to draw (the rest can still be confirmed). */
+    emptySlot: string;
     confirmAll: string;
     confirming: string;
     /** Discards the batch: nobody wins, no unit is given out. */
@@ -796,6 +802,10 @@ export const siteConfig = defineSiteConfig({
         revealHint:
           "Confirm to give one unit to each of them. Cancel if this draw does not count.",
         cardAriaLabel: "Winner {n} of {total}",
+        absentRedraw: "Absent → redraw",
+        absentRedrawAriaLabel: "{name} is absent: draw someone else",
+        emptySlot:
+          "Nobody left to draw for this place. Confirm the others without it.",
         confirmAll: "Confirm all",
         confirming: "Confirming…",
         cancel: "Cancel draw",

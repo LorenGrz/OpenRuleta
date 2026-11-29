@@ -58,8 +58,8 @@ See AGENTS.md for detected commands.
   draw order, `null` = empty place) lives in `useBatchDraw`, over the pure
   reducer and guards of `lib/batchDrawState.ts` (double-confirm guard, a failed
   confirm keeps the reveal open, `planAbsent`); the draw bar's prize and N rules
-  are `resolveBatchSetup` in `lib/batchSetup.ts`. "Absent →
-  redraw" on a card adds the absentee to `skipIds` and redraws only that place (`lib/redrawSlot.ts`,
+  are `resolveBatchSetup` in `lib/batchSetup.ts`. "Redraw" on a card (its
+  winner is absent) adds the absentee to `skipIds` and redraws only that place (`lib/redrawSlot.ts`,
   pure: excludes the batch and the absentees); with nobody left the place is
   empty and "Confirm all" sends the filled ones (disabled with none).
 - `WinnersModal` groups winners by catalog prize once one has a `prizeId`

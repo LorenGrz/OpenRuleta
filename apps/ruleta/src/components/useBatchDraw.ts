@@ -45,10 +45,17 @@ export type BatchDraw = {
   /** Puts a drawn batch on stage. */
   open: (prize: Prize, slots: Batch["slots"]) => void;
   /**
-   * Puts `participant` (or an empty place) at `index`; clears `error`.
-   * Ignored while confirming or with no batch.
+   * Redraws the place at `index` from `pool`, leaving out the batch and
+   * `absentIds` (the absentee included). The replacement is picked inside
+   * the state update, from the latest batch, so two quick clicks on different
+   * cards never pick the same person. Empty place when nobody is left;
+   * clears `error`. Ignored while confirming or with no batch.
    */
-  replaceSlot: (index: number, participant: Participant | null) => void;
+  replaceSlot: (
+    index: number,
+    pool: readonly Participant[],
+    absentIds: Iterable<string>,
+  ) => void;
   /** Drops the batch (nobody wins); ignored while confirming. */
   discard: () => void;
   /**
@@ -85,9 +92,13 @@ export function useBatchDraw(): BatchDraw {
   );
 
   const replaceSlot = useCallback(
-    (index: number, participant: Participant | null) => {
+    (
+      index: number,
+      pool: readonly Participant[],
+      absentIds: Iterable<string>,
+    ) => {
       if (inFlightRef.current) return;
-      dispatch({ type: "replace", index, participant });
+      dispatch({ type: "redraw", index, pool, absentIds });
     },
     [],
   );

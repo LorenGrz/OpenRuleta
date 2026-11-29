@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 
+import { createRng } from "./draw/random.ts";
 import {
   batchReducer,
   beginConfirm,
@@ -85,27 +86,88 @@ test("batchReducer: discard drops the batch, but not while confirming", () => {
   assert.equal(batchReducer(confirming, { type: "discard" }), confirming);
 });
 
-test("batchReducer: replace swaps one place and clears the error", () => {
+test("batchReducer: redraw replaces one place from the pool and clears the error", () => {
   let state = onStage([p("a"), p("b"), p("c")]);
   state = batchReducer(state, { type: "confirmFailed", error: "failed" });
   state = batchReducer(state, {
-    type: "replace",
+    type: "redraw",
     index: 1,
-    participant: p("z"),
+    pool: [p("a"), p("b"), p("c"), p("z")],
+    absentIds: [],
   });
   assert.deepEqual(state.batch?.slots, [p("a"), p("z"), p("c")]);
   assert.equal(state.error, null);
+  assert.deepEqual(state.absent, ["b"]);
 });
 
-test("batchReducer: replace ignores confirming, no batch and bad indexes", () => {
-  const state = onStage([p("a")]);
+test("batchReducer: redraw leaves the place empty when nobody is left", () => {
+  const state = batchReducer(onStage([p("a"), p("b")]), {
+    type: "redraw",
+    index: 0,
+    pool: [p("a"), p("b"), p("x")],
+    absentIds: ["x"],
+  });
+  assert.deepEqual(state.batch?.slots, [null, p("b")]);
+});
+
+test("batchReducer: two quick redraws with stale inputs never repeat anyone", () => {
+  // Both clicks come from the same render: same pool, same absentIds, and
+  // neither knows about the other's absentee.
+  const pool = ["a", "b", "c", "d", "e"].map(p);
+  for (let seed = 1; seed <= 50; seed++) {
+    const rng = createRng(seed);
+    let state = onStage([p("a"), p("b"), p("c")]);
+    state = batchReducer(state, {
+      type: "redraw",
+      index: 0,
+      pool,
+      absentIds: [],
+      rng,
+    });
+    state = batchReducer(state, {
+      type: "redraw",
+      index: 1,
+      pool,
+      absentIds: [],
+      rng,
+    });
+    const ids = filledSlots(state.batch?.slots ?? []).map((e) => e.id);
+    assert.equal(new Set(ids).size, ids.length, `seed ${seed}: ${ids}`);
+    assert.ok(!ids.includes("a"), `seed ${seed}: absentee a drawn again`);
+    assert.ok(!ids.includes("b"), `seed ${seed}: absentee b drawn again`);
+  }
+});
+
+test("batchReducer: redraw ignores confirming, no batch, empty places and bad indexes", () => {
+  const state = onStage([p("a"), null]);
   const confirming = batchReducer(state, { type: "confirmStart" });
-  const swap = { type: "replace", participant: p("z") } as const;
-  assert.equal(batchReducer(confirming, { ...swap, index: 0 }), confirming);
+  const redraw = { type: "redraw", pool: [p("z")], absentIds: [] } as const;
+  assert.equal(batchReducer(confirming, { ...redraw, index: 0 }), confirming);
   const empty = emptyBatchState<Entry, Entry>();
-  assert.equal(batchReducer(empty, { ...swap, index: 0 }), empty);
-  assert.equal(batchReducer(state, { ...swap, index: 1 }), state);
-  assert.equal(batchReducer(state, { ...swap, index: -1 }), state);
+  assert.equal(batchReducer(empty, { ...redraw, index: 0 }), empty);
+  assert.equal(batchReducer(state, { ...redraw, index: 1 }), state);
+  assert.equal(batchReducer(state, { ...redraw, index: 2 }), state);
+  assert.equal(batchReducer(state, { ...redraw, index: -1 }), state);
+});
+
+test("batchReducer: open, discard and success forget the absentees", () => {
+  const redrawn = batchReducer(onStage([p("a")]), {
+    type: "redraw",
+    index: 0,
+    pool: [p("z")],
+    absentIds: [],
+  });
+  assert.deepEqual(redrawn.absent, ["a"]);
+  assert.deepEqual(batchReducer(redrawn, { type: "discard" }).absent, []);
+  assert.deepEqual(
+    batchReducer(redrawn, { type: "open", prize, slots: [p("b")] }).absent,
+    [],
+  );
+  const started = batchReducer(redrawn, { type: "confirmStart" });
+  assert.deepEqual(
+    batchReducer(started, { type: "confirmSucceeded" }).absent,
+    [],
+  );
 });
 
 // ── double-confirm guard ───────────────────────────────────────────────────

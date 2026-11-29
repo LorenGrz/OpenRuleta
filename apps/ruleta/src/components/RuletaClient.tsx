@@ -43,7 +43,6 @@ import { useSoundPreference } from "@/components/useSoundPreference";
 import { downloadCsv, toCsv } from "@/lib/csv";
 import { planAbsent } from "@/lib/batchDrawState";
 import { pickWinners } from "@/lib/pickWinners";
-import { redrawSlot } from "@/lib/redrawSlot";
 import { winnersCsvRows } from "@/lib/winnersByPrize";
 import { useWinnerNotification } from "@/lib/useWinnerNotification";
 import { useSoundEngine } from "@/lib/sound/useSoundEngine";
@@ -340,11 +339,8 @@ export function RuletaClient({ skipIds, setSkipIds }: Props) {
     if (!plan) return;
     setSkipIds((s) => new Set(s).add(plan.absentId));
     // `skipIds` is not updated until the next render: `plan.skipIds` already
-    // holds the absentee.
-    batchDraw.replaceSlot(
-      index,
-      redrawSlot(batch.slots, index, activePool, plan.skipIds)[index] ?? null,
-    );
+    // holds the absentee. The replacement is drawn inside the state update.
+    batchDraw.replaceSlot(index, activePool, plan.skipIds);
   }
 
   async function confirmBatch() {

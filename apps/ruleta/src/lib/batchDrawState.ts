@@ -2,6 +2,9 @@
  *  config imports; tested with node:test). `useBatchDraw` wires it to the
  *  API; `RuletaClient` uses {@link planAbsent} for "Absent → redraw". */
 
+import type { Rng } from "./draw/random.ts";
+import { redrawSlot } from "./redrawSlot.ts";
+
 type Entry = { id: string };
 
 /**
@@ -18,11 +21,25 @@ export type BatchState<Z, P> = {
   error: string | null;
   /** True while the confirm request is in flight. */
   confirming: boolean;
+  /**
+   * Ids redrawn away from this batch ("Absent"). A redraw leaves them out
+   * even when the caller's `absentIds` comes from a render that predates
+   * the previous redraw.
+   */
+  absent: string[];
 };
 
 export type BatchAction<Z, P> =
   | { type: "open"; prize: Z; slots: (P | null)[] }
-  | { type: "replace"; index: number; participant: P | null }
+  | {
+      type: "redraw";
+      index: number;
+      /** Who may be drawn (winners and skipped already left out). */
+      pool: readonly P[];
+      /** Absentees to leave out too (the skipped of the session). */
+      absentIds: Iterable<string>;
+      rng?: Rng;
+    }
   | { type: "discard" }
   | { type: "confirmStart" }
   | { type: "confirmSucceeded" }
@@ -30,19 +47,22 @@ export type BatchAction<Z, P> =
 
 /** Nothing on stage. */
 export function emptyBatchState<Z, P>(): BatchState<Z, P> {
-  return { batch: null, error: null, confirming: false };
+  return { batch: null, error: null, confirming: false, absent: [] };
 }
 
 /**
  * - `open` puts a batch on stage.
- * - `replace` swaps one place; ignored while confirming, with no batch or an
- *   index out of range.
+ * - `redraw` replaces one place with {@link redrawSlot}, computed from the
+ *   latest batch and every absentee of this batch (so two quick redraws never
+ *   pick the same person, nor someone just marked absent); the place becomes
+ *   empty with nobody left. Ignored while confirming, with no batch, an index
+ *   out of range or an empty place.
  * - `discard` drops the batch (nobody wins); ignored while confirming.
  * - `confirmStart` / `confirmSucceeded` / `confirmFailed` follow the request:
  *   a failure (e.g. a 409) keeps the batch on stage with its error, so the
  *   reveal stays open; a success closes it.
  */
-export function batchReducer<Z, P>(
+export function batchReducer<Z, P extends Entry>(
   state: BatchState<Z, P>,
   action: BatchAction<Z, P>,
 ): BatchState<Z, P> {
@@ -52,27 +72,28 @@ export function batchReducer<Z, P>(
         batch: { prize: action.prize, slots: action.slots },
         error: null,
         confirming: false,
+        absent: [],
       };
-    case "replace": {
+    case "redraw": {
       const { batch } = state;
-      if (
-        !batch ||
-        state.confirming ||
-        action.index < 0 ||
-        action.index >= batch.slots.length
-      ) {
-        return state;
-      }
-      const slots = [...batch.slots];
-      slots[action.index] = action.participant;
-      return { ...state, batch: { ...batch, slots }, error: null };
+      const leaving = batch?.slots[action.index];
+      if (!batch || state.confirming || !leaving) return state;
+      const absent = [...state.absent, leaving.id];
+      const slots = redrawSlot(
+        batch.slots,
+        action.index,
+        action.pool,
+        new Set([...action.absentIds, ...absent]),
+        action.rng,
+      );
+      return { ...state, batch: { ...batch, slots }, error: null, absent };
     }
     case "discard":
-      return state.confirming ? state : { ...state, batch: null, error: null };
+      return state.confirming ? state : emptyBatchState();
     case "confirmStart":
       return state.batch ? { ...state, confirming: true, error: null } : state;
     case "confirmSucceeded":
-      return { batch: null, error: null, confirming: false };
+      return emptyBatchState();
     case "confirmFailed":
       return { ...state, confirming: false, error: action.error };
   }

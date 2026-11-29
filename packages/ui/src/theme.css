@@ -16,6 +16,12 @@
   --color-input-border: #cbd5e1;
   --color-error: #d64545;
 
+  /* Wheel app dialogs: the modal surface, the inset fields and cards inside
+     it, and the small-caps modal titles. */
+  --color-panel: #1b1b1b;
+  --color-panel-sunken: #151515;
+  --color-heading: #abc7ff;
+
   --font-sans:
     var(--font-brand), ui-sans-serif, system-ui, -apple-system, sans-serif;
 

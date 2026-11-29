@@ -617,7 +617,7 @@ export function RuletaClient({ skipIds, setSkipIds }: Props) {
                     <select
                       value={batchSetup.selectValue}
                       onChange={(e) => batchSetup.selectPrize(e.target.value)}
-                      className={`h-9 max-w-[min(22rem,80vw)] rounded-lg border border-white/15 bg-[#151515] px-3 text-sm text-white outline-none transition focus:border-primary ${FOCUS_RING}`}
+                      className={`h-9 max-w-[min(22rem,80vw)] rounded-lg border border-white/15 bg-panel-sunken px-3 text-sm text-white outline-none transition focus:border-primary ${FOCUS_RING}`}
                     >
                       {prizeCatalog.prizes.map((p) => (
                         <option

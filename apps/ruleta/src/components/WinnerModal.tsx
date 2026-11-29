@@ -9,6 +9,7 @@ import { maskDoc } from "@openruleta/core";
 import type { Participant } from "@/lib/api";
 import { buttonClass, ICON_BUTTON } from "@/components/buttons";
 import { XIcon } from "@/components/icons";
+import { MODAL_BACKDROP, MODAL_TITLE } from "@/components/modal";
 
 const m = siteConfig.ruleta.messages;
 const doc = siteConfig.form.docField;
@@ -84,8 +85,8 @@ export function WinnerModal({
   }, []);
 
   return (
-    <div className="fixed inset-0 z-[100] flex items-center justify-center bg-black/80 p-4 backdrop-blur-sm">
-      <div className="relative w-full max-w-md rounded-2xl border border-white/10 bg-[#1b1b1b] p-8 text-center shadow-2xl">
+    <div className={MODAL_BACKDROP}>
+      <div className="relative w-full max-w-md rounded-2xl border border-white/10 bg-panel p-8 text-center shadow-2xl">
         {!confirmed && onCancel && (
           <button
             onClick={onCancel}
@@ -97,10 +98,8 @@ export function WinnerModal({
             <XIcon />
           </button>
         )}
-        <h3 className="text-sm font-semibold uppercase tracking-[0.2em] text-[#abc7ff]">
-          {m.winnerHeading}
-        </h3>
-        <div className="my-6 rounded-xl border border-white/10 bg-[#151515] p-6">
+        <h3 className={MODAL_TITLE}>{m.winnerHeading}</h3>
+        <div className="my-6 rounded-xl border border-white/10 bg-panel-sunken p-6">
           <p className="text-3xl font-bold text-white">{winner.name}</p>
           {doc.enabled && winner.document && (
             <p className="mt-1 font-mono text-sm text-white/50">
@@ -170,7 +169,7 @@ export function WinnerModal({
                 }}
                 placeholder={m.prizePlaceholder}
                 autoFocus
-                className="w-full rounded-lg border border-white/15 bg-[#151515] px-3 py-2 text-sm text-white outline-none transition focus:border-primary"
+                className="w-full rounded-lg border border-white/15 bg-panel-sunken px-3 py-2 text-sm text-white outline-none transition focus:border-primary"
               />
             </label>
             <div className="flex flex-col gap-3">

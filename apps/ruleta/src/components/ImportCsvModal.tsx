@@ -16,6 +16,7 @@ import { importRules } from "@/lib/importRules";
 import { FOCUS_RING } from "@/components/focusRing";
 import { fill } from "@/lib/fill";
 import { buttonClass } from "@/components/buttons";
+import { MODAL_BACKDROP, MODAL_TITLE } from "@/components/modal";
 
 const m = siteConfig.ruleta.messages;
 const csv = siteConfig.ruleta.csv;
@@ -156,7 +157,7 @@ export function ImportCsvModal({ onClose, onImport }: Props) {
       onClick={() => {
         if (!importing) onClose();
       }}
-      className="fixed inset-0 z-[100] flex items-center justify-center bg-black/80 p-4 backdrop-blur-sm"
+      className={MODAL_BACKDROP}
     >
       <div
         ref={dialogRef}
@@ -165,13 +166,10 @@ export function ImportCsvModal({ onClose, onImport }: Props) {
         aria-labelledby={titleId}
         aria-busy={importing}
         onClick={(e) => e.stopPropagation()}
-        className="flex max-h-[85vh] w-full max-w-lg flex-col rounded-2xl border border-white/10 bg-[#1b1b1b] text-left shadow-2xl"
+        className="flex max-h-[85vh] w-full max-w-lg flex-col rounded-2xl border border-white/10 bg-panel text-left shadow-2xl"
       >
         <header className="flex items-center justify-between gap-3 border-b border-white/10 px-6 py-4">
-          <h3
-            id={titleId}
-            className="text-sm font-semibold uppercase tracking-[0.2em] text-[#abc7ff]"
-          >
+          <h3 id={titleId} className={MODAL_TITLE}>
             {m.importHeading}
           </h3>
           <button
@@ -250,7 +248,7 @@ export function ImportCsvModal({ onClose, onImport }: Props) {
                 </p>
               )}
               {shownErrors.length > 0 && (
-                <ul className="space-y-1 rounded-lg border border-white/10 bg-[#151515] p-3 text-xs text-white/80">
+                <ul className="space-y-1 rounded-lg border border-white/10 bg-panel-sunken p-3 text-xs text-white/80">
                   {shownErrors.map((row) => (
                     <li key={row.line}>
                       {fill(m.importErrorLine, {

@@ -6,6 +6,7 @@ import { siteConfig } from "@openruleta/config";
 
 import type { WinnerNotificationState } from "@/lib/useWinnerNotification";
 import { buttonClass } from "@/components/buttons";
+import { MODAL_TITLE } from "@/components/modal";
 
 const m = siteConfig.ruleta.messages;
 
@@ -83,13 +84,10 @@ export function EmailPreviewModal({ state, onClose, onRetry }: Props) {
         aria-labelledby={titleId}
         aria-describedby={simulated ? noteId : undefined}
         onClick={(e) => e.stopPropagation()}
-        className="flex max-h-[85vh] w-full max-w-lg flex-col rounded-2xl border border-white/10 bg-[#1b1b1b] text-left shadow-2xl"
+        className="flex max-h-[85vh] w-full max-w-lg flex-col rounded-2xl border border-white/10 bg-panel text-left shadow-2xl"
       >
         <header className="flex items-center justify-between gap-3 border-b border-white/10 px-6 py-4">
-          <h3
-            id={titleId}
-            className="text-sm font-semibold uppercase tracking-[0.2em] text-[#abc7ff]"
-          >
+          <h3 id={titleId} className={MODAL_TITLE}>
             {m.emailPreviewHeading}
           </h3>
           <button
@@ -130,7 +128,7 @@ export function EmailPreviewModal({ state, onClose, onRetry }: Props) {
                 {m.emailBody}
               </p>
               {/* Plain text on purpose: never inject the HTML part. */}
-              <pre className="whitespace-pre-wrap break-words rounded-lg border border-white/10 bg-[#151515] p-4 font-sans text-sm text-white/90">
+              <pre className="whitespace-pre-wrap break-words rounded-lg border border-white/10 bg-panel-sunken p-4 font-sans text-sm text-white/90">
                 {preview.text}
               </pre>
             </div>

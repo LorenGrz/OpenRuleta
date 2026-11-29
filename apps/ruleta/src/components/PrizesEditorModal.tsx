@@ -21,6 +21,7 @@ import { FOCUS_RING } from "@/components/focusRing";
 import { fill } from "@/lib/fill";
 import { buttonClass, ICON_BUTTON } from "@/components/buttons";
 import { XIcon } from "@/components/icons";
+import { MODAL_BACKDROP, MODAL_TITLE } from "@/components/modal";
 
 const m = siteConfig.ruleta.prizeWheel.messages;
 
@@ -102,20 +103,17 @@ export function PrizesEditorModal({
   }
 
   return (
-    <div className="fixed inset-0 z-[100] flex items-center justify-center bg-black/80 p-4 backdrop-blur-sm">
+    <div className={MODAL_BACKDROP}>
       <div
         ref={dialogRef}
         role="dialog"
         aria-modal="true"
         aria-labelledby={titleId}
         aria-describedby={hintId}
-        className="flex max-h-[90vh] w-full max-w-xl flex-col rounded-2xl border border-white/10 bg-[#1b1b1b] text-left shadow-2xl"
+        className="flex max-h-[90vh] w-full max-w-xl flex-col rounded-2xl border border-white/10 bg-panel text-left shadow-2xl"
       >
         <header className="flex items-center justify-between gap-3 border-b border-white/10 px-6 py-4">
-          <h3
-            id={titleId}
-            className="text-sm font-semibold uppercase tracking-[0.2em] text-[#abc7ff]"
-          >
+          <h3 id={titleId} className={MODAL_TITLE}>
             {m.editorHeading}
           </h3>
           <button onClick={onClose} className={buttonClass("secondary", "sm")}>
@@ -155,7 +153,7 @@ export function PrizesEditorModal({
                         onChange={(e) =>
                           update(row.id, { name: e.target.value })
                         }
-                        className={`w-full rounded-lg border border-white/15 bg-[#151515] px-3 py-2 text-sm text-white outline-none transition focus:border-primary ${FOCUS_RING}`}
+                        className={`w-full rounded-lg border border-white/15 bg-panel-sunken px-3 py-2 text-sm text-white outline-none transition focus:border-primary ${FOCUS_RING}`}
                       />
                     </div>
                     <div className="w-24">
@@ -175,7 +173,7 @@ export function PrizesEditorModal({
                         onChange={(e) =>
                           update(row.id, { weight: e.target.value })
                         }
-                        className={`w-full rounded-lg border border-white/15 bg-[#151515] px-3 py-2 text-sm text-white outline-none transition focus:border-primary ${FOCUS_RING}`}
+                        className={`w-full rounded-lg border border-white/15 bg-panel-sunken px-3 py-2 text-sm text-white outline-none transition focus:border-primary ${FOCUS_RING}`}
                       />
                     </div>
                     <button

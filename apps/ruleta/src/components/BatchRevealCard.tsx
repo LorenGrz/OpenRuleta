@@ -119,7 +119,7 @@ export function BatchRevealCard({
           ? undefined
           : { animationDelay: `${enterDelayMs}ms` }
       }
-      className={`relative flex min-w-0 flex-col rounded-xl border border-white/10 bg-[#151515] text-left ${animation} ${FOCUS_RING}`}
+      className={`relative flex min-w-0 flex-col rounded-xl border border-white/10 bg-panel-sunken text-left ${animation} ${FOCUS_RING}`}
     >
       <div className="flex flex-1 flex-col gap-1 px-5 pb-4 pt-4">
         <div className="flex items-start justify-between gap-3">
@@ -151,9 +151,9 @@ export function BatchRevealCard({
 
       {/* Perforation: a dashed line with a notch cut on each side. */}
       <div aria-hidden className="relative h-px">
-        <span className="absolute -left-2 -top-2 h-4 w-4 rounded-full bg-[#1b1b1b]" />
+        <span className="absolute -left-2 -top-2 h-4 w-4 rounded-full bg-panel" />
         <span className="absolute inset-x-4 top-0 border-t border-dashed border-white/20" />
-        <span className="absolute -right-2 -top-2 h-4 w-4 rounded-full bg-[#1b1b1b]" />
+        <span className="absolute -right-2 -top-2 h-4 w-4 rounded-full bg-panel" />
       </div>
 
       <div className="flex items-center gap-3 px-5 pb-4 pt-3">

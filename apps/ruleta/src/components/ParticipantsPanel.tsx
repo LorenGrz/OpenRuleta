@@ -86,7 +86,7 @@ export function ParticipantsPanel({
             value={query}
             onChange={(e) => setQuery(e.target.value)}
             placeholder={m.searchPlaceholder}
-            className="w-full rounded-lg border border-white/10 bg-[#151515] py-2 pl-9 pr-3 text-sm text-white placeholder-white/40 outline-none focus:border-primary focus:ring-1 focus:ring-primary"
+            className="w-full rounded-lg border border-white/10 bg-panel-sunken py-2 pl-9 pr-3 text-sm text-white placeholder-white/40 outline-none focus:border-primary focus:ring-1 focus:ring-primary"
           />
         </div>
 
@@ -118,7 +118,7 @@ export function ParticipantsPanel({
                   "flex items-center justify-between rounded-lg p-3",
                   isNew
                     ? "border border-primary/50 bg-primary/20"
-                    : "bg-[#151515]",
+                    : "bg-panel-sunken",
                   isOut ? "opacity-40" : "",
                 ].join(" ")}
               >

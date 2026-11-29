@@ -12,6 +12,7 @@ import { filledSlots } from "./useBatchDraw";
 import { useDialog } from "./useDialog";
 import { buttonClass } from "@/components/buttons";
 import { fill } from "@/lib/fill";
+import { MODAL_BACKDROP, MODAL_PANEL, MODAL_TITLE } from "@/components/modal";
 
 const m = siteConfig.ruleta.batchDraw.messages;
 const confettiColors = siteConfig.ruleta.confettiColors;
@@ -122,19 +123,19 @@ export function BatchRevealModal({
       : fill(m.revealHeading, { prize: prize.name, n });
 
   return (
-    <div className="fixed inset-0 z-[100] flex items-center justify-center bg-black/80 p-4 backdrop-blur-sm">
+    <div className={MODAL_BACKDROP}>
       <div
         ref={dialogRef}
         role="dialog"
         aria-modal="true"
         aria-labelledby={titleId}
         aria-busy={confirming}
-        className={`flex max-h-[92vh] w-full ${width} flex-col rounded-2xl border border-white/10 bg-[#1b1b1b] text-white shadow-2xl`}
+        className={`flex max-h-[92vh] w-full ${width} flex-col ${MODAL_PANEL}`}
       >
         <header className="border-b border-white/10 px-6 py-4 text-center">
           <h3
             id={titleId}
-            className="text-sm font-semibold uppercase tracking-[0.2em] text-[#abc7ff] [overflow-wrap:anywhere]"
+            className={`${MODAL_TITLE} [overflow-wrap:anywhere]`}
           >
             {heading}
           </h3>

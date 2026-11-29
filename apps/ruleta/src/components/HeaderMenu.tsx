@@ -149,7 +149,7 @@ export function HeaderMenu(props: Props) {
           id={menuId}
           role="menu"
           aria-label={m.menu}
-          className="absolute right-0 top-full z-[150] mt-2 w-56 overflow-hidden rounded-lg border border-white/10 bg-[#151515] py-1 shadow-xl"
+          className="absolute right-0 top-full z-[150] mt-2 w-56 overflow-hidden rounded-lg border border-white/10 bg-panel-sunken py-1 shadow-xl"
         >
           {raffle && (
             <>

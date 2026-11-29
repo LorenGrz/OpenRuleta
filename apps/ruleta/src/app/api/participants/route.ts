@@ -10,6 +10,7 @@ import {
   type ParticipantInput,
 } from "@openruleta/core";
 
+import { isJson } from "@/lib/http";
 import { importRules } from "@/lib/importRules";
 
 export const runtime = "nodejs";
@@ -55,9 +56,7 @@ export async function DELETE(request: Request) {
 
 /** CSV import: `{ rows }` -> `{ inserted, duplicates, invalid }`. */
 export async function POST(request: Request) {
-  // Only JSON: a cross-site <form> can send text/plain or urlencoded bodies
-  // without a CORS preflight, so refuse anything else before reading it.
-  if (!request.headers.get("content-type")?.startsWith("application/json")) {
+  if (!isJson(request)) {
     return NextResponse.json(
       { error: m.importUnsupportedType },
       { status: 415 },

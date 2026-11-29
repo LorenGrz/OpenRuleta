@@ -61,7 +61,9 @@ pnpm dev:form     # → http://localhost:3000 — sign someone up; they appear i
 
 Both apps read the same JSON file (under your OS temp dir), so the whole flow —
 sign-up → wheel → winner → CSV export → reset — works offline. `pnpm mock:reset`
-wipes it back to the seed data.
+wipes it back to the seed data (with an empty prize catalog); `pnpm mock:seed`
+writes 100 participants plus the example prizes of
+`siteConfig.ruleta.prizeCatalog.exampleSeed`.
 
 The mock activates automatically whenever `NEXT_PUBLIC_SUPABASE_URL` is unset.
 Force it either way with `OPENRULETA_MOCK_DB=1` (always mock) or `=0` (always
@@ -73,7 +75,7 @@ plain JSON file in your OS temp directory.
 
 ## Setup
 
-You need Node 20+, [pnpm](https://pnpm.io) 9+, and a Supabase project.
+You need Node 24+ (pinned in `.nvmrc`), [pnpm](https://pnpm.io) 9+, and a Supabase project.
 
 ### 1. Install
 
@@ -87,8 +89,9 @@ pnpm install          # once, at the repo root — it's a pnpm workspace
 
 Create a Supabase project (the free tier is plenty), then apply the schema:
 open **SQL Editor**, paste the contents of [`supabase/schema.sql`](supabase/schema.sql),
-and run it. It creates one table, `public.participants`, plus the row-level
-security policies the two apps rely on.
+and run it. It creates `public.participants`, the wheel's prize catalog
+`public.prizes`, the row-level security policies the two apps rely on and the
+`assign_prize_batch` function the wheel confirms prize draws with.
 
 ### 3. Environment variables
 
@@ -195,6 +198,56 @@ to 40 characters, integer weights 0-100; weight 0 keeps a prize on the wheel but
 it never comes up). The list lives in the browser's `localStorage`; the defaults
 and every text are in `siteConfig.ruleta.prizeWheel`.
 
+## Prize catalog and batch draw
+
+For events that raffle prizes in quantities (six mugs, ten sticker kits, three
+books), the raffle has a **prize catalog** and draws several winners of one
+prize in a single spin. It is not the stand [Prize wheel mode](#prize-wheel-mode):
+the catalog lives in the database and its winners are participants.
+
+1. **Load the prizes.** "Prizes" in the wheel's header menu opens the catalog:
+   add a prize with a name, an optional sponsor, a quantity and an optional
+   logo, picked with one click from the images in `apps/ruleta/public/logos/`
+   (drop the sponsors' logos there first).
+   Each row shows the units left. Prizes are stored in Supabase
+   (`public.prizes`), so one that arrives at the last minute needs no code
+   change or restart. A prize with winners cannot be deleted, and its quantity
+   cannot go below the units already given out.
+2. **Pick a prize and N.** With at least one prize loaded, the draw bar shows a
+   prize selector and a "Winners" number. By default it picks the first prize
+   with units left and N = all its units left (never more than the people
+   still in the pool); lower N to draw in rounds. A prize with nothing left
+   can't be picked. "Other prize" keeps the classic single-winner draw with a
+   typed prize.
+3. **Spin.** The active draw mode (wheel, slot, grid or plinko) animates once,
+   landing on the first winner, and then a reveal shows one card per winner:
+   name, masked document, prize, sponsor and logo.
+4. **Redraw an absent winner.** If a winner is not there, **Redraw** on their
+   card draws someone else for that place only. The redraw never picks someone
+   already in this draw, a past winner or anyone marked absent. When nobody is
+   left, the place stays empty and the rest can still be confirmed.
+5. **Confirm all.** One click gives the prize to everyone on the cards, all or
+   nothing. If the confirm fails (not enough units left, or someone already
+   won meanwhile, e.g. from another tab), the reveal stays open with the reason
+   and nothing is assigned. "Cancel draw" discards the draw: nobody wins, no
+   unit is given out.
+6. **Winners by prize.** "View winners" groups the winners by catalog prize,
+   in catalog order, with a "given out / total" counter (prizes nobody won yet
+   included), followed by the winners with a typed prize. The winners CSV has
+   the columns `name`, `email`, `document`, `prize`, `sponsor`, `won_at`
+   (`sponsor` is empty for a typed prize), so each sponsor's deliveries can be
+   coordinated from it.
+
+**With an empty catalog everything works as before**: no selector, one winner
+per spin, prize typed in the winner modal, plain winners list.
+
+To try it without a database, run `pnpm mock:seed` (see
+[Try it with no database](#try-it-with-no-database)). On an existing Supabase project,
+run `supabase/schema.sql` before deploying this version (see
+[How the data works](#how-the-data-works)). Texts live in
+`siteConfig.ruleta.prizeCatalog`, `siteConfig.ruleta.batchDraw` and
+`siteConfig.ruleta.winnersByPrize`.
+
 ## Make it yours
 
 Everything user-facing lives in **one file**:
@@ -215,22 +268,35 @@ writes `apps/ruleta/public/poster.png`, which supersedes the
 
 ## How the data works
 
-One table, `public.participants`. The form inserts `name` / `email` /
+Two tables: `public.participants` and the wheel's prize catalog,
+`public.prizes`. The form inserts `name` / `email` /
 `document` (the full ID, personal data — see
 [ADR 0002](docs/decisions/0002-store-full-document.md); the old `doc_last3`
 column is legacy and no longer written); a unique index on `lower(email)` rejects duplicates with a `409`.
 The wheel sets `won_at` and `prize` on winners so they stay excluded across
 spins, and `notified_at` when the winner email is sent (real over SMTP if `SMTP_USER`/`SMTP_PASS` are set, else simulated); "reset draw"
 clears all three. Existing databases: re-run `supabase/schema.sql` (idempotent) before deploying this version:
-it adds `notified_at` and `document`, and see the migration note in "Deploying the form". The wheel resolves a spin against a frozen copy
+it adds `notified_at`, `document` and the prize catalog (`prizes`,
+`participants.prize_id`, `assign_prize_batch`), and see the migration note in "Deploying the form". The wheel resolves a spin against a frozen copy
 of the list, and pauses polling while it spins or a modal is open, so a
 background refresh can't shift the result mid-animation. The prize wheel mode
 stores nothing in the database (its prizes live in the browser's `localStorage`).
 
+A winner of a catalog prize (see
+[Prize catalog and batch draw](#prize-catalog-and-batch-draw)) also gets
+`prize_id`; `prize` keeps the prize name as a snapshot, so renaming a prize
+does not rewrite past winners. Units left are never stored: they are `quantity`
+minus the winners with that `prize_id`. A draw of one prize is confirmed by a
+single call to the SQL function `assign_prize_batch`, which locks the prize row
+and assigns everyone or no one, so a double click or a second tab can never
+give out more units than exist. Undoing a winner or resetting the draw clears
+`prize_id` too, giving the unit back. See
+[ADR 0004](docs/decisions/0004-prize-catalog-batch-draw.md).
+
 ## Commands
 
 ```bash
-pnpm dev  ·  pnpm dev:form  ·  pnpm dev:ruleta  ·  pnpm mock:reset
+pnpm dev  ·  pnpm dev:form  ·  pnpm dev:ruleta  ·  pnpm mock:reset  ·  pnpm mock:seed
 pnpm poster <form-url>
 pnpm build      ·  pnpm lint  ·  pnpm typecheck  ·  pnpm test
 pnpm format

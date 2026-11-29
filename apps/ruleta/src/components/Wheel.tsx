@@ -88,10 +88,7 @@ export function Wheel({
         </svg>
       </div>
 
-      <svg
-        viewBox={`0 0 ${VB} ${VB}`}
-        className="h-full w-full rounded-full shadow-[0_0_60px_rgba(37,99,235,0.35)]"
-      >
+      <svg viewBox={`0 0 ${VB} ${VB}`} className="h-full w-full rounded-full">
         <defs>
           <clipPath id="wheel-hub-clip">
             <circle cx={C} cy={C} r={11.5} />

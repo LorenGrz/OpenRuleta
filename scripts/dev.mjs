@@ -20,20 +20,29 @@ function readEnvFile(path) {
   return vars;
 }
 
-// `limit=0` checks the table and the `document` column without reading any row.
+// `limit=0` checks a table (and the listed columns) without reading any row.
+// PostgREST answers 400 for a missing column and 404 for a missing table.
+const PROBE_PATHS = [
+  // The newest participant columns (`document`, `prize_id`).
+  "participants?select=id,document,prize_id&limit=0",
+  // The prize catalog table.
+  "prizes?select=id&limit=0",
+];
+
 async function probeSupabase(url, key) {
+  const base = `${url.replace(/\/$/, "")}/rest/v1/`;
   try {
-    const res = await fetch(
-      `${url.replace(/\/$/, "")}/rest/v1/participants?select=id,document&limit=0`,
-      {
+    for (const path of PROBE_PATHS) {
+      const res = await fetch(base + path, {
         headers: { apikey: key, Authorization: `Bearer ${key}` },
         signal: AbortSignal.timeout(PROBE_TIMEOUT_MS),
-      },
-    );
-    if (res.ok) return null;
-    return res.status === 400 || res.status === 404
-      ? "schema out of date (run supabase/schema.sql)"
-      : `HTTP ${res.status}`;
+      });
+      if (res.ok) continue;
+      return res.status === 400 || res.status === 404
+        ? "schema out of date (run supabase/schema.sql)"
+        : `HTTP ${res.status}`;
+    }
+    return null;
   } catch {
     return "unreachable";
   }

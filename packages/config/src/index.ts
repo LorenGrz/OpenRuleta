@@ -148,6 +148,8 @@ export type PrizeWheelConfig = {
     namePlaceholder: string;
     addPrize: string;
     removePrize: string;
+    /** Accessible name of a row's remove button. Placeholder: {name} (or the row number). */
+    removePrizeAriaLabel: string;
     save: string;
     cancel: string;
     restoreDefaults: string;
@@ -163,6 +165,138 @@ export type PrizeWheelConfig = {
     errorNoWeight: string;
     /** Shown when no default/stored prize can win (a misconfigured list). */
     noWinnablePrize: string;
+  };
+};
+
+/** Example prize loaded by `pnpm mock:seed` into the mock store only (never Supabase). */
+export type PrizeCatalogSeed = {
+  name: string;
+  sponsor: string | null;
+  /** Units to give out, at least 1. */
+  quantity: number;
+  /** Path under apps/ruleta/public, or null. */
+  logoUrl: string | null;
+};
+
+/**
+ * Raffle prize catalog: prizes with quantities, stored in the database
+ * (`public.prizes`) and edited from the wheel's "Prizes" menu item. Limits
+ * (80-character names and sponsors, quantity 1-10,000, logo path under
+ * `public/`) live in apps/ruleta/src/lib/prizeCatalog.ts. Not the stand
+ * prize wheel ({@link PrizeWheelConfig}).
+ */
+export type PrizeCatalogConfig = {
+  /** Fictitious prizes for `pnpm mock:seed`; a fresh store starts empty. */
+  exampleSeed: PrizeCatalogSeed[];
+  messages: {
+    /** Header menu item that opens the catalog. */
+    menuItem: string;
+    heading: string;
+    /** Shown when the catalog has no prizes. */
+    empty: string;
+    /** Units left out of the total. Placeholders: {remaining}, {quantity}. */
+    remaining: string;
+    /** Shown instead of `remaining` when nothing is left. Placeholder: {quantity}. */
+    soldOut: string;
+    nameLabel: string;
+    namePlaceholder: string;
+    sponsorLabel: string;
+    sponsorPlaceholder: string;
+    quantityLabel: string;
+    logoLabel: string;
+    /** Logo picker tile that clears the logo. */
+    logoNone: string;
+    /** Logo picker with no images in the wheel's public/logos/. */
+    logoEmpty: string;
+    logoLoadFailed: string;
+    /** Opens the empty form. */
+    addPrize: string;
+    addHeading: string;
+    /** Placeholder: {name}. */
+    editHeading: string;
+    edit: string;
+    delete: string;
+    deleting: string;
+    /** Accessible name of a row action. Placeholders: {action}, {name}. */
+    rowActionAriaLabel: string;
+    create: string;
+    save: string;
+    saving: string;
+    cancel: string;
+    close: string;
+    /** confirm() before deleting. Placeholder: {name}. */
+    confirmDelete: string;
+    /** Client-side validation. */
+    errorNameRequired: string;
+    /** Placeholder: {max}. */
+    errorNameTooLong: string;
+    /** Placeholder: {max}. */
+    errorSponsorTooLong: string;
+    /** Placeholder: {max}. */
+    errorQuantityInvalid: string;
+    /** Placeholder: {n} (units already given out). */
+    errorQuantityBelowDelivered: string;
+    /** Placeholder: {max}. */
+    errorLogoInvalid: string;
+    /** Client transport errors. */
+    loadFailed: string;
+    saveFailed: string;
+    deleteFailed: string;
+    /** Route-handler error bodies (/api/prizes, /api/winners/batch). */
+    routeInvalidBody: string;
+    routeInvalidId: string;
+    routeNotFound: string;
+    routeHasWinners: string;
+    routeQuantityBelowDelivered: string;
+    routeListFailed: string;
+    routeSaveFailed: string;
+    routeDeleteFailed: string;
+    routeParticipantNotFound: string;
+    routeOutOfStock: string;
+    routeAlreadyWon: string;
+    routeAssignFailed: string;
+    /** GET /api/logos could not read public/logos/. */
+    routeLogosFailed: string;
+  };
+};
+
+/**
+ * Batch draw: with prizes in the catalog ({@link PrizeCatalogConfig}), the
+ * operator picks a prize and N, spins once and confirms the N winners
+ * together. With an empty catalog none of this shows.
+ */
+export type BatchDrawConfig = {
+  messages: {
+    /** Accessible name of the prize selector in the draw bar. */
+    prizeLabel: string;
+    /** Selector option that keeps the single-winner, free-text-prize draw. */
+    freeOption: string;
+    /** Selector option of a prize. Placeholders: {name}, {left}. */
+    prizeOption: string;
+    /** Option of a prize with nothing left (disabled). Placeholder: {name}. */
+    soldOutOption: string;
+    /** Label of the N input (also names its − / + buttons). */
+    countLabel: string;
+    /** Reveal heading. Placeholders: {prize}, {n}. */
+    revealHeading: string;
+    /** Reveal heading when only one winner was drawn. Placeholder: {prize}. */
+    revealHeadingOne: string;
+    /** Accessible name of a card. Placeholders: {n} (place), {total}. */
+    cardAriaLabel: string;
+    /** Card button: the winner is absent, draw someone else for that place. */
+    absentRedraw: string;
+    /** Accessible name of that button. Placeholder: {name}. */
+    absentRedrawAriaLabel: string;
+    /** A redrawn place with nobody left to draw (the rest can still be confirmed). */
+    emptySlot: string;
+    confirmAll: string;
+    confirming: string;
+    /** Discards the batch: nobody wins, no unit is given out. */
+    cancel: string;
+    /** Confirm errors (the modal stays open). */
+    errorOutOfStock: string;
+    errorAlreadyWon: string;
+    errorConfirmFailed: string;
   };
 };
 
@@ -253,9 +387,14 @@ export type SiteConfig = {
     drawModes: DrawModesConfig;
     /** Stand prize wheel (the "Wheel" app mode) — see {@link PrizeWheelConfig}. */
     prizeWheel: PrizeWheelConfig;
+    /** Raffle prize catalog with quantities — see {@link PrizeCatalogConfig}. */
+    prizeCatalog: PrizeCatalogConfig;
+    /** Batch draw of N winners of one catalog prize — see {@link BatchDrawConfig}. */
+    batchDraw: BatchDrawConfig;
     csv: {
       filenamePrefix: string;
-      headers: [string, string, string, string, string];
+      /** Winners CSV columns: [name, email, document, prize, sponsor, won_at]. */
+      headers: [string, string, string, string, string, string];
       /** Filename prefix for the "export all participants" CSV. */
       participantsFilenamePrefix: string;
       /** Columns for the "export all participants" CSV (incl. winners). */
@@ -275,6 +414,18 @@ export type SiteConfig = {
         email: string[];
         document: string[];
       };
+    };
+    /**
+     * "Winners" modal grouped by catalog prize. Only used once a winner has a
+     * catalog prize; otherwise the modal is the plain list.
+     */
+    winnersByPrize: {
+      /** Group heading. Placeholders: {name}, {delivered}, {quantity}. */
+      groupHeading: string;
+      /** A catalog prize nobody has won yet. */
+      groupEmpty: string;
+      /** Heading of the winners with a free-text prize. Placeholder: {n}. */
+      uncatalogedHeading: string;
     };
     /** Winner email — see {@link WinnerEmailConfig}. */
     email: WinnerEmailConfig;
@@ -314,6 +465,8 @@ export type SiteConfig = {
       skippedTag: string;
       newTag: string;
       deleteEntry: string;
+      /** Accessible name of a participant's delete button. Placeholder: {name}. */
+      deleteEntryAriaLabel: string;
       winnerHeading: string;
       prizeLabel: string;
       prizePlaceholder: string;
@@ -327,6 +480,8 @@ export type SiteConfig = {
       noWinners: string;
       addPrize: string;
       undoWinner: string;
+      /** Accessible name of a winner's undo button. Placeholder: {name}. */
+      undoWinnerAriaLabel: string;
       editPrizePrompt: string;
       /** confirm() dialogs — {name} / {n} are substituted. */
       confirmDelete: string;
@@ -371,6 +526,9 @@ export type SiteConfig = {
       emailSimulatedNote: string;
       notifyFailed: string;
       retry: string;
+      /** − / + of a number input. Placeholder: {label} (the field). */
+      stepperDecrease: string;
+      stepperIncrease: string;
       /** Notify route-handler error bodies. */
       notifyNotWinner: string;
       notifyNoPrize: string;
@@ -552,6 +710,7 @@ export const siteConfig = defineSiteConfig({
         namePlaceholder: "Prize name",
         addPrize: "Add prize",
         removePrize: "Remove prize",
+        removePrizeAriaLabel: "Remove prize: {name}",
         save: "Save",
         cancel: "Cancel",
         restoreDefaults: "Restore defaults",
@@ -567,9 +726,105 @@ export const siteConfig = defineSiteConfig({
           "No prize can win: give at least one prize a weight above 0.",
       },
     },
+    prizeCatalog: {
+      // Fictitious, for the mock store only. Logos are the template placeholders.
+      exampleSeed: [
+        {
+          name: "Mug",
+          sponsor: "Placeholder Co",
+          quantity: 6,
+          logoUrl: "/logos/placeholder-a.svg",
+        },
+        { name: "Sticker kit", sponsor: null, quantity: 10, logoUrl: null },
+        {
+          name: "Tech book",
+          sponsor: "Example Labs",
+          quantity: 3,
+          logoUrl: "/logos/placeholder-b.svg",
+        },
+      ],
+      messages: {
+        menuItem: "Prizes",
+        heading: "Prizes",
+        empty: "No prizes yet. Add the first one to draw by prize.",
+        remaining: "{remaining} of {quantity} left",
+        soldOut: "All {quantity} given out",
+        nameLabel: "Prize",
+        namePlaceholder: "e.g. Mug",
+        sponsorLabel: "Sponsor (optional)",
+        sponsorPlaceholder: "e.g. Placeholder Co",
+        quantityLabel: "Quantity",
+        logoLabel: "Logo (optional)",
+        logoNone: "No logo",
+        logoEmpty: "Add images to apps/ruleta/public/logos to pick them here.",
+        logoLoadFailed: "Could not load the logos.",
+        addPrize: "Add prize",
+        addHeading: "New prize",
+        editHeading: "Edit {name}",
+        edit: "Edit",
+        delete: "Delete",
+        deleting: "Deleting…",
+        rowActionAriaLabel: "{action}: {name}",
+        create: "Add prize",
+        save: "Save changes",
+        saving: "Saving…",
+        cancel: "Cancel",
+        close: "Close",
+        confirmDelete: "Delete the prize {name}?",
+        errorNameRequired: "Name is required.",
+        errorNameTooLong: "Name must be {max} characters or fewer.",
+        errorSponsorTooLong: "Sponsor must be {max} characters or fewer.",
+        errorQuantityInvalid:
+          "Quantity must be a whole number from 1 to {max}.",
+        errorQuantityBelowDelivered:
+          "{n} already given out: the quantity cannot be lower.",
+        errorLogoInvalid:
+          "Use a path that starts with /, up to {max} characters, with no spaces.",
+        loadFailed: "Could not load the prizes.",
+        saveFailed: "Could not save the prize. Try again.",
+        deleteFailed: "Could not delete the prize. Try again.",
+        routeInvalidBody: "Invalid prize data.",
+        routeInvalidId: "Invalid id.",
+        routeNotFound: "Prize not found.",
+        routeHasWinners:
+          "This prize already has winners. Undo them before deleting it.",
+        routeQuantityBelowDelivered:
+          "The quantity cannot be lower than the units already given out.",
+        routeListFailed: "Could not read the prizes.",
+        routeSaveFailed: "Could not save the prize.",
+        routeDeleteFailed: "Could not delete the prize.",
+        routeParticipantNotFound: "A participant in the draw no longer exists.",
+        routeOutOfStock:
+          "Not enough units of this prize left. Draw again with what remains.",
+        routeAlreadyWon: "Someone in the draw has already won. Draw again.",
+        routeAssignFailed: "Could not confirm the winners.",
+        routeLogosFailed: "Could not read the logos folder.",
+      },
+    },
+    batchDraw: {
+      messages: {
+        prizeLabel: "Prize to draw",
+        freeOption: "Other prize",
+        prizeOption: "{name} ({left} left)",
+        soldOutOption: "{name} (none left)",
+        countLabel: "Winners",
+        revealHeading: "{prize}: {n} winners",
+        revealHeadingOne: "{prize}: 1 winner",
+        cardAriaLabel: "Winner {n} of {total}",
+        absentRedraw: "Redraw",
+        absentRedrawAriaLabel: "Redraw: {name} is absent",
+        emptySlot: "Nobody left to draw.",
+        confirmAll: "Confirm all",
+        confirming: "Confirming…",
+        cancel: "Cancel draw",
+        errorOutOfStock: "Not enough units left. Cancel and draw again.",
+        errorAlreadyWon: "Someone here has already won. Cancel and draw again.",
+        errorConfirmFailed: "Could not confirm the winners. Try again.",
+      },
+    },
     csv: {
       filenamePrefix: "winners",
-      headers: ["name", "email", "document", "prize", "won_at"],
+      headers: ["name", "email", "document", "prize", "sponsor", "won_at"],
       participantsFilenamePrefix: "participants",
       participantsHeaders: [
         "name",
@@ -591,6 +846,11 @@ export const siteConfig = defineSiteConfig({
         document: ["document", "documento", "dni", "id", "id number", "cedula"],
       },
     },
+    winnersByPrize: {
+      groupHeading: "{name} · {delivered}/{quantity}",
+      groupEmpty: "Not drawn yet.",
+      uncatalogedHeading: "Other winners · {n}",
+    },
     email: {
       from: "OpenRuleta <no-reply@example.com>",
       subject: "You won {prize}!",
@@ -599,7 +859,7 @@ export const siteConfig = defineSiteConfig({
     messages: {
       sponsorsLabel: "Sponsors",
       collaboratorsLabel: "Collaborators",
-      privateBadge: "Private · local view",
+      privateBadge: "Private view",
       showQr: "Show QR",
       posterAlt: "Scan the QR code to enter the raffle",
       close: "Close (Esc)",
@@ -615,10 +875,10 @@ export const siteConfig = defineSiteConfig({
       spin: "Spin",
       spinning: "Spinning…",
       viewWinners: "View winners ({n})",
-      resetDraw: "Reset draw (put everyone back in)",
+      resetDraw: "Reset draw",
       poolEmpty: "Nobody left in the pool.",
       noParticipants: "No participants yet. Share the form.",
-      participantsHeading: "Participants — {n}",
+      participantsHeading: "Participants ({n})",
       inPlay: "{n} in play",
       refresh: "Refresh participants",
       refreshing: "Refreshing…",
@@ -631,18 +891,20 @@ export const siteConfig = defineSiteConfig({
       skippedTag: "out",
       newTag: "New",
       deleteEntry: "Remove from database",
+      deleteEntryAriaLabel: "Remove from database: {name}",
       winnerHeading: "Winner",
       prizeLabel: "Prize (optional)",
       prizePlaceholder: "e.g. Gift card, book, T-shirt…",
       confirmWinner: "Confirm winner",
       saving: "Saving…",
       spinAgain: "Skip and spin again",
-      cancelDraw: "Cancel — doesn't count",
+      cancelDraw: "Cancel draw",
       winnersHeading: "Winners ({n})",
       exportCsv: "Export CSV",
       noWinners: "No winners yet.",
-      addPrize: "+ prize",
-      undoWinner: "Undo (back in the pool)",
+      addPrize: "Add prize",
+      undoWinner: "Undo win",
+      undoWinnerAriaLabel: "Undo win: {name}",
       editPrizePrompt: "Prize for {name}:",
       confirmDelete: "Remove {name} from the database? This cannot be undone.",
       confirmDeleteAll:
@@ -671,7 +933,7 @@ export const siteConfig = defineSiteConfig({
       notifyAriaLabel: "{action}: {name}",
       resendEmail: "Resend email",
       notifiedBadge: "Notified {time}",
-      winnerConfirmed: "Winner confirmed ✓",
+      winnerConfirmed: "Winner confirmed",
       done: "Done",
       emailPreviewHeading: "Winner email",
       emailTo: "To",
@@ -680,12 +942,13 @@ export const siteConfig = defineSiteConfig({
       emailBody: "Body",
       emailMessageId: "Message ID",
       emailSending: "Sending…",
-      emailSent: "Sent (simulated) ✓",
-      emailDelivered: "Email sent ✓",
-      emailSimulatedNote:
-        "Simulation: no email was actually sent. This is a preview of what the winner would receive.",
+      emailSent: "Sent (simulated)",
+      emailDelivered: "Email sent",
+      emailSimulatedNote: "Simulation: nothing was sent.",
       notifyFailed: "Could not send the email. Try again.",
       retry: "Try again",
+      stepperDecrease: "Decrease {label}",
+      stepperIncrease: "Increase {label}",
       notifyNotWinner: "This participant has not won.",
       notifyNoPrize: "Assign a prize before notifying the winner.",
       notifyInvalidId: "Invalid id.",
@@ -693,7 +956,7 @@ export const siteConfig = defineSiteConfig({
       importHeading: "Import participants from CSV",
       importFileLabel: "CSV file (max. 5 MB)",
       importFileHint:
-        "Columns: name, email and document. Rows whose email already exists are skipped; winners are never changed.",
+        "Columns: name, email and document. Emails already registered are skipped.",
       importDownloadTemplate: "Download template",
       importReading: "Reading file…",
       importReadFailed: "Could not read the file.",

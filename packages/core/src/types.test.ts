@@ -38,6 +38,15 @@ test("toWinnerParticipant: should fall back to doc_last3", () => {
   );
 });
 
+// prize_id: passed through, and null for rows/files written before it existed.
+test("toWinnerParticipant: should map prize_id and default it to null", () => {
+  assert.equal(toWinnerParticipant(ROW).prizeId, null);
+  assert.equal(
+    toWinnerParticipant({ ...ROW, prize_id: "prize-1" }).prizeId,
+    "prize-1",
+  );
+});
+
 // Edge: nothing stored at all.
 test("toWinnerParticipant: should return an empty string when both are null", () => {
   assert.equal(toWinnerParticipant(ROW).document, "");

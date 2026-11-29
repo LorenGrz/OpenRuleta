@@ -18,6 +18,7 @@ import { usePrizes } from "@/components/usePrizes";
 import { useSoundPreference } from "@/components/useSoundPreference";
 import { pickWeightedIndex } from "@/lib/prizes";
 import { useSoundEngine } from "@/lib/sound/useSoundEngine";
+import { buttonClass } from "@/components/buttons";
 
 const pw = siteConfig.ruleta.prizeWheel;
 const m = pw.messages;
@@ -158,7 +159,7 @@ export function PrizeWheelClient() {
               <button
                 onClick={() => setShowEditor(true)}
                 disabled={spinning || modalOpen}
-                className="whitespace-nowrap text-sm text-white/40 underline transition hover:text-white disabled:opacity-40"
+                className={`whitespace-nowrap ${buttonClass("secondary")}`}
               >
                 {m.editPrizes}
               </button>

@@ -22,7 +22,18 @@ from the **same Supabase project** and draws winners.
 - **Persistent winners**: confirming sets `won_at` in Supabase, so a winner
   stays out across reloads and machines. **Reset draw** clears every `won_at`
   and `prize`.
-- **View winners** modal: full list, CSV export, edit prize, undo.
+- **View winners** modal: full list (grouped by catalog prize once one has
+  winners), CSV export (with `prize` and `sponsor` columns), edit prize, undo.
+- **Prizes** (header menu): a catalog of prizes with quantities, stored in the
+  database (`public.prizes`). Add, edit (name, sponsor, quantity, and a logo
+  picked from `public/logos/`) and delete, with the units left per prize. A prize with winners cannot be
+  deleted, nor its quantity lowered below the units given out. With no prizes
+  the draw works as before.
+- **Batch draw** (catalog not empty): pick a prize and N in the draw bar, spin
+  once, then a card per winner with **Redraw** (for an absent winner) and one atomic
+  **Confirm all**. Operator flow: the repo root `README.md` → **Prize catalog
+  and batch draw**; decision:
+  [ADR 0004](../../docs/decisions/0004-prize-catalog-batch-draw.md).
 - **Notify by email (simulated)**: after confirming, or per winner in the
   winners list. Shows a preview (To / From / Subject / Body) and stamps
   `notified_at` ("Notified" badge). Nothing is actually sent — `MockEmailSender`
@@ -38,16 +49,22 @@ from the **same Supabase project** and draws winners.
 
 ## Endpoints
 
-| Method   | Route                             | Purpose                                                             |
-| -------- | --------------------------------- | ------------------------------------------------------------------- |
-| `GET`    | `/api/participants`               | List from Supabase (with `wonAt`)                                   |
-| `DELETE` | `/api/participants { id }`        | Delete that participant                                             |
-| `DELETE` | `/api/participants { all: true }` | Delete every participant                                            |
-| `POST`   | `/api/winners { id, prize? }`     | Mark winner (`won_at = now()`)                                      |
-| `PATCH`  | `/api/winners { id, prize }`      | Set / edit the prize                                                |
-| `DELETE` | `/api/winners { id }`             | Undo a winner                                                       |
-| `POST`   | `/api/winners/reset`              | Clear every `won_at` and `prize`                                    |
-| `POST`   | `/api/winners/notify { id }`      | Simulated winner email + `notified_at` (contract in the route file) |
+| Method   | Route                                                | Purpose                                                                     |
+| -------- | ---------------------------------------------------- | --------------------------------------------------------------------------- |
+| `GET`    | `/api/participants`                                  | List from Supabase (with `wonAt`)                                           |
+| `DELETE` | `/api/participants { id }`                           | Delete that participant                                                     |
+| `DELETE` | `/api/participants { all: true }`                    | Delete every participant                                                    |
+| `POST`   | `/api/winners { id, prize? }`                        | Mark winner (`won_at = now()`)                                              |
+| `PATCH`  | `/api/winners { id, prize }`                         | Set / edit the prize                                                        |
+| `DELETE` | `/api/winners { id }`                                | Undo a winner                                                               |
+| `POST`   | `/api/winners/reset`                                 | Clear every `won_at` and `prize`                                            |
+| `POST`   | `/api/winners/notify { id }`                         | Simulated winner email + `notified_at` (contract in the route file)         |
+| `GET`    | `/api/prizes`                                        | Prize catalog with `remaining` per prize                                    |
+| `POST`   | `/api/prizes { name, sponsor?, quantity, logoUrl? }` | Add a prize                                                                 |
+| `PATCH`  | `/api/prizes { id, ...fields }`                      | Edit a prize (409 if quantity < units given out)                            |
+| `DELETE` | `/api/prizes { id }`                                 | Delete a prize (409 if it has winners)                                      |
+| `GET`    | `/api/logos`                                         | Images in `public/logos/` for the logo picker (read-only)                   |
+| `POST`   | `/api/winners/batch { prizeId, participantIds }`     | Confirm N winners of one prize, all or nothing (contract in the route file) |
 
 ## Env (`.env.local` in this directory)
 

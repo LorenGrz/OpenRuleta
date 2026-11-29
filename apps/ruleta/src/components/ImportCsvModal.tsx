@@ -13,6 +13,10 @@ import {
   type ImportMapping,
 } from "@/lib/importParticipants";
 import { importRules } from "@/lib/importRules";
+import { FOCUS_RING } from "@/components/focusRing";
+import { fill } from "@/lib/fill";
+import { buttonClass } from "@/components/buttons";
+import { MODAL_BACKDROP, MODAL_TITLE, MODAL_PANEL } from "@/components/modal";
 
 const m = siteConfig.ruleta.messages;
 const csv = siteConfig.ruleta.csv;
@@ -23,17 +27,8 @@ const PREVIEW_ERRORS = 20;
 // Position of each field in `csv.importHeaders`.
 const FIELD_HEADER_INDEX = { name: 0, email: 1, document: 2 } as const;
 
-const FOCUS_RING =
-  "focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white";
-
 const FOCUSABLE =
   'button:not([disabled]), [href], input:not([disabled]), [tabindex]:not([tabindex="-1"])';
-
-const fill = (s: string, vars: Record<string, string | number>) =>
-  Object.entries(vars).reduce(
-    (acc, [k, v]) => acc.replaceAll(`{${k}}`, String(v)),
-    s,
-  );
 
 type Props = {
   onClose: () => void;
@@ -162,7 +157,7 @@ export function ImportCsvModal({ onClose, onImport }: Props) {
       onClick={() => {
         if (!importing) onClose();
       }}
-      className="fixed inset-0 z-[100] flex items-center justify-center bg-black/80 p-4 backdrop-blur-sm"
+      className={MODAL_BACKDROP}
     >
       <div
         ref={dialogRef}
@@ -171,19 +166,16 @@ export function ImportCsvModal({ onClose, onImport }: Props) {
         aria-labelledby={titleId}
         aria-busy={importing}
         onClick={(e) => e.stopPropagation()}
-        className="flex max-h-[85vh] w-full max-w-lg flex-col rounded-2xl border border-white/10 bg-[#1b1b1b] text-left shadow-2xl"
+        className={`flex max-h-[85vh] w-full max-w-lg flex-col text-left ${MODAL_PANEL}`}
       >
         <header className="flex items-center justify-between gap-3 border-b border-white/10 px-6 py-4">
-          <h3
-            id={titleId}
-            className="text-sm font-semibold uppercase tracking-[0.2em] text-[#abc7ff]"
-          >
+          <h3 id={titleId} className={MODAL_TITLE}>
             {m.importHeading}
           </h3>
           <button
             onClick={onClose}
             disabled={importing}
-            className={`rounded-lg bg-white/10 px-3 py-1.5 text-xs font-medium text-white/80 transition hover:bg-white/20 disabled:opacity-40 ${FOCUS_RING}`}
+            className={buttonClass("secondary", "sm")}
           >
             {m.close}
           </button>
@@ -213,7 +205,7 @@ export function ImportCsvModal({ onClose, onImport }: Props) {
             <button
               type="button"
               onClick={downloadTemplate}
-              className={`mt-2 text-xs text-white/70 underline transition hover:text-white ${FOCUS_RING}`}
+              className={`mt-3 ${buttonClass("secondary", "sm")}`}
             >
               {m.importDownloadTemplate}
             </button>
@@ -256,7 +248,7 @@ export function ImportCsvModal({ onClose, onImport }: Props) {
                 </p>
               )}
               {shownErrors.length > 0 && (
-                <ul className="space-y-1 rounded-lg border border-white/10 bg-[#151515] p-3 text-xs text-white/80">
+                <ul className="space-y-1 rounded-lg border border-white/10 bg-panel-sunken p-3 text-xs text-white/80">
                   {shownErrors.map((row) => (
                     <li key={row.line}>
                       {fill(m.importErrorLine, {
@@ -296,7 +288,7 @@ export function ImportCsvModal({ onClose, onImport }: Props) {
           <button
             onClick={runImport}
             disabled={!canImport}
-            className={`rounded-lg bg-primary px-4 py-2 text-sm font-semibold text-white transition hover:bg-primary-hover disabled:cursor-not-allowed disabled:opacity-40 ${FOCUS_RING}`}
+            className={buttonClass("primary")}
           >
             {importing
               ? m.importing

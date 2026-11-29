@@ -7,13 +7,13 @@ import { siteConfig } from "@openruleta/config";
 import { maskDoc } from "@openruleta/core";
 
 import type { Participant } from "@/lib/api";
+import { buttonClass, ICON_BUTTON } from "@/components/buttons";
+import { XIcon } from "@/components/icons";
+import { MODAL_BACKDROP, MODAL_TITLE, MODAL_PANEL } from "@/components/modal";
 
 const m = siteConfig.ruleta.messages;
 const doc = siteConfig.form.docField;
 const confettiColors = siteConfig.ruleta.confettiColors;
-
-const FOCUS_RING =
-  "focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white";
 
 function timeLabel(iso: string): string {
   return new Date(iso).toLocaleTimeString(siteConfig.locale, {
@@ -85,34 +85,23 @@ export function WinnerModal({
   }, []);
 
   return (
-    <div className="fixed inset-0 z-[100] flex items-center justify-center bg-black/80 p-4 backdrop-blur-sm">
-      <div className="relative w-full max-w-md rounded-2xl border border-white/10 bg-[#1b1b1b] p-8 text-center shadow-2xl">
+    <div className={MODAL_BACKDROP}>
+      <div
+        className={`relative w-full max-w-md p-8 text-center ${MODAL_PANEL}`}
+      >
         {!confirmed && onCancel && (
           <button
             onClick={onCancel}
             disabled={busy}
             aria-label={m.cancelDraw}
             title={m.cancelDraw}
-            className={`absolute right-3 top-3 flex h-9 w-9 items-center justify-center rounded-full text-white/50 transition hover:bg-white/10 hover:text-white disabled:opacity-40 ${FOCUS_RING}`}
+            className={`absolute right-3 top-3 ${ICON_BUTTON}`}
           >
-            <svg
-              aria-hidden
-              viewBox="0 0 16 16"
-              className="h-4 w-4"
-              fill="none"
-              stroke="currentColor"
-              strokeWidth="2"
-              strokeLinecap="round"
-            >
-              <path d="M3.5 3.5l9 9M12.5 3.5l-9 9" />
-            </svg>
+            <XIcon />
           </button>
         )}
-        <span className="mb-3 block text-4xl">🎉</span>
-        <h3 className="text-sm font-semibold uppercase tracking-[0.2em] text-[#abc7ff]">
-          {m.winnerHeading}
-        </h3>
-        <div className="my-6 rounded-xl border border-white/10 bg-[#151515] p-6">
+        <h3 className={MODAL_TITLE}>{m.winnerHeading}</h3>
+        <div className="my-6 rounded-xl border border-white/10 bg-panel-sunken p-6">
           <p className="text-3xl font-bold text-white">{winner.name}</p>
           {doc.enabled && winner.document && (
             <p className="mt-1 font-mono text-sm text-white/50">
@@ -126,7 +115,7 @@ export function WinnerModal({
               {m.winnerConfirmed}
             </p>
             {winner.prize && (
-              <p className="text-sm text-white/80">🎁 {winner.prize}</p>
+              <p className="text-sm text-white/80">{winner.prize}</p>
             )}
             {winner.notifiedAt && (
               <p className="text-xs text-white/50">
@@ -146,7 +135,7 @@ export function WinnerModal({
                   onClick={onNotify}
                   autoFocus
                   disabled={!winner.prize}
-                  className={`w-full rounded-lg bg-primary py-3 font-semibold text-white transition hover:bg-primary-hover disabled:cursor-not-allowed disabled:opacity-50 ${FOCUS_RING}`}
+                  className={buttonClass("primary", "lg", { block: true })}
                 >
                   {winner.notifiedAt ? m.resendEmail : m.notifyByEmail}
                 </button>
@@ -161,7 +150,7 @@ export function WinnerModal({
             {onClose && (
               <button
                 onClick={onClose}
-                className={`w-full rounded-lg border border-white/20 py-3 font-semibold text-white/80 transition hover:bg-white/5 ${FOCUS_RING}`}
+                className={buttonClass("secondary", "lg", { block: true })}
               >
                 {m.done}
               </button>
@@ -182,21 +171,21 @@ export function WinnerModal({
                 }}
                 placeholder={m.prizePlaceholder}
                 autoFocus
-                className="w-full rounded-lg border border-white/15 bg-[#151515] px-3 py-2 text-sm text-white outline-none transition focus:border-primary"
+                className="w-full rounded-lg border border-white/15 bg-panel-sunken px-3 py-2 text-sm text-white outline-none transition focus:border-primary"
               />
             </label>
             <div className="flex flex-col gap-3">
               <button
                 onClick={() => onConfirm(prize)}
                 disabled={busy}
-                className="w-full rounded-lg bg-primary py-3 font-semibold text-white transition hover:bg-primary-hover disabled:opacity-50"
+                className={buttonClass("primary", "lg", { block: true })}
               >
                 {busy ? m.saving : m.confirmWinner}
               </button>
               <button
                 onClick={onSpinAgain}
                 disabled={busy}
-                className="w-full rounded-lg border border-white/20 py-3 font-semibold text-white/80 transition hover:bg-white/5 disabled:opacity-50"
+                className={buttonClass("secondary", "lg", { block: true })}
               >
                 {m.spinAgain}
               </button>
@@ -204,7 +193,7 @@ export function WinnerModal({
                 <button
                   onClick={onCancel}
                   disabled={busy}
-                  className="mx-auto text-sm text-white/50 underline transition hover:text-white disabled:opacity-40"
+                  className={`mx-auto ${buttonClass("ghost")}`}
                 >
                   {m.cancelDraw}
                 </button>

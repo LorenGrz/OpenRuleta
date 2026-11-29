@@ -3,6 +3,7 @@
 import {
   useCallback,
   useEffect,
+  useId,
   useMemo,
   useRef,
   useState,
@@ -15,6 +16,7 @@ import type { ParticipantInput } from "@openruleta/core";
 import { Wordmark } from "@openruleta/ui";
 
 import { AppModeToggle } from "@/components/AppModeToggle";
+import { BatchRevealModal } from "@/components/BatchRevealModal";
 import { CollaboratorCarousel } from "@/components/CollaboratorCarousel";
 import { DrawModeSelector } from "@/components/draw/DrawModeSelector";
 import { getDrawMode } from "@/components/draw/registry";
@@ -26,12 +28,23 @@ import { HeaderMenu } from "@/components/HeaderMenu";
 import { ImportCsvModal } from "@/components/ImportCsvModal";
 import { EmailPreviewModal } from "@/components/EmailPreviewModal";
 import { ParticipantsPanel } from "@/components/ParticipantsPanel";
+import { PrizeCatalogModal } from "@/components/PrizeCatalogModal";
 import { QrOverlay } from "@/components/QrOverlay";
 import { SponsorCarousel } from "@/components/SponsorCarousel";
 import { WinnerModal } from "@/components/WinnerModal";
 import { WinnersModal } from "@/components/WinnersModal";
+import { usePrizeCatalog } from "@/components/usePrizeCatalog";
+import {
+  FREE_DRAW,
+  useBatchDraw,
+  useBatchSetup,
+  type Batch,
+} from "@/components/useBatchDraw";
 import { useSoundPreference } from "@/components/useSoundPreference";
 import { downloadCsv, toCsv } from "@/lib/csv";
+import { planAbsent } from "@/lib/batchDrawState";
+import { pickWinners } from "@/lib/pickWinners";
+import { winnersCsvRows } from "@/lib/winnersByPrize";
 import { useWinnerNotification } from "@/lib/useWinnerNotification";
 import { useSoundEngine } from "@/lib/sound/useSoundEngine";
 import {
@@ -44,27 +57,25 @@ import {
   setWinnerPrize as setWinnerPrizeApi,
   undoWinner as undoWinnerApi,
   type Participant,
+  type Prize,
 } from "@/lib/api";
+import { fill } from "@/lib/fill";
+import { buttonClass } from "@/components/buttons";
+import { FOCUS_RING } from "@/components/focusRing";
+import { NumberStepper } from "@/components/NumberStepper";
 
 const POLL_MS = 5000;
 const m = siteConfig.ruleta.messages;
-const fill = (s: string, vars: Record<string, string>) =>
-  Object.entries(vars).reduce((acc, [k, v]) => acc.replaceAll(`{${k}}`, v), s);
-
+const bm = siteConfig.ruleta.batchDraw.messages;
 function csvFilename(prefix: string): string {
   return `${prefix}-${new Date().toISOString().slice(0, 10)}.csv`;
 }
 
-function downloadWinnersCsv(winners: Participant[]): void {
+// The sponsor column comes from the catalog by `prizeId` (empty without one).
+function downloadWinnersCsv(winners: Participant[], prizes: Prize[]): void {
   const csv = toCsv(
     siteConfig.ruleta.csv.headers,
-    winners.map((w) => [
-      w.name,
-      w.email,
-      w.document,
-      w.prize ?? "",
-      w.wonAt ?? "",
-    ]),
+    winnersCsvRows(winners, prizes),
   );
   downloadCsv(csvFilename(siteConfig.ruleta.csv.filenamePrefix), csv);
 }
@@ -110,6 +121,9 @@ export function RuletaClient({ skipIds, setSkipIds }: Props) {
   const [showQr, setShowQr] = useState(false);
   const [showWinners, setShowWinners] = useState(false);
   const [showImport, setShowImport] = useState(false);
+  const [showPrizeCatalog, setShowPrizeCatalog] = useState(false);
+  // Prize catalog (database). Empty by default: the draw below is unchanged.
+  const prizeCatalog = usePrizeCatalog();
   const [soundOn, toggleSound] = useSoundPreference();
   const [lastUpdated, setLastUpdated] = useState<Date | null>(null);
   const [loadError, setLoadError] = useState<string | null>(null);
@@ -120,6 +134,9 @@ export function RuletaClient({ skipIds, setSkipIds }: Props) {
   // Frozen list the current spin resolves against.
   const poolRef = useRef<Participant[]>([]);
   const pendingIndexRef = useRef(0);
+  // Batch drawn by the current spin (a catalog prize was chosen), revealed
+  // on settle instead of the single-winner modal.
+  const pendingBatchRef = useRef<Batch | null>(null);
   // True only while a spin's animation is actually in flight (I2): guards
   // handleSettled against a stray call from a remounted draw mode (e.g. one
   // triggered by a mode switch from another tab) reopening/rewinding the
@@ -151,6 +168,15 @@ export function RuletaClient({ skipIds, setSkipIds }: Props) {
     () => participants.filter((p) => !p.wonAt && !skipIds.has(p.id)),
     [participants, skipIds],
   );
+
+  // Batch draw (catalog prize + N). With an empty catalog `batchSetup.prize`
+  // is null and the single-winner draw below is unchanged.
+  const batchDraw = useBatchDraw();
+  const batchSetup = useBatchSetup(prizeCatalog.prizes, activePool.length);
+  const countInputId = useId();
+  const batchOpen = batchDraw.batch !== null;
+  // A drawn result (one winner or a batch) is waiting on the operator.
+  const awaitingConfirm = modalWinner !== null || batchOpen;
 
   const newestId = useMemo(() => {
     if (participants.length === 0) return null;
@@ -196,13 +222,13 @@ export function RuletaClient({ skipIds, setSkipIds }: Props) {
 
     run();
     const id = setInterval(() => {
-      if (!spinning && !modalWinner && !busy) run();
+      if (!spinning && !modalWinner && !batchOpen && !busy) run();
     }, POLL_MS);
     return () => {
       cancelled = true;
       clearInterval(id);
     };
-  }, [spinning, modalWinner, busy, applyList]);
+  }, [spinning, modalWinner, batchOpen, busy, applyList]);
 
   async function manualRefresh() {
     setRefreshing(true);
@@ -215,9 +241,14 @@ export function RuletaClient({ skipIds, setSkipIds }: Props) {
     }
   }
 
-  const canSpin = activePool.length > 0 && !spinning && !modalWinner && !busy;
+  const canSpin =
+    activePool.length > 0 &&
+    !spinning &&
+    !awaitingConfirm &&
+    !busy &&
+    (batchSetup.prize === null || batchSetup.count !== null);
   // The frozen pool and winner stay on stage until the winner is confirmed or skipped.
-  const drawInFlight = draw !== null && (spinning || modalWinner !== null);
+  const drawInFlight = draw !== null && (spinning || awaitingConfirm);
   // While a draw is in flight, keep rendering the mode it was spun with
   // (I2): a mode switch from another tab must not remount the running
   // scene, which would replay its animation and call onSettled() again.
@@ -227,7 +258,18 @@ export function RuletaClient({ skipIds, setSkipIds }: Props) {
   function spin() {
     if (!canSpin) return;
     const pool = activePool;
-    const idx = Math.floor(Math.random() * pool.length);
+    let idx: number;
+    const { prize, count } = batchSetup;
+    if (prize && count !== null) {
+      // The animation lands on the batch's first winner.
+      const slots = pickWinners(pool, count, []);
+      if (slots.length === 0) return;
+      idx = pool.indexOf(slots[0]);
+      pendingBatchRef.current = { prize, slots };
+    } else {
+      idx = Math.floor(Math.random() * pool.length);
+      pendingBatchRef.current = null;
+    }
     poolRef.current = pool;
     pendingIndexRef.current = idx;
 
@@ -249,7 +291,11 @@ export function RuletaClient({ skipIds, setSkipIds }: Props) {
     spinRef.current = spin;
   });
   const overlayOpen =
-    showQr || showWinners || showImport || notification.state.status !== "idle";
+    showQr ||
+    showWinners ||
+    showImport ||
+    showPrizeCatalog ||
+    notification.state.status !== "idle";
   useEffect(() => {
     if (overlayOpen) return;
     const onKey = (e: KeyboardEvent) => {
@@ -277,8 +323,49 @@ export function RuletaClient({ skipIds, setSkipIds }: Props) {
     if (!spinningRef.current) return;
     spinningRef.current = false;
     setSpinning(false);
+    const batch = pendingBatchRef.current;
+    if (batch) {
+      pendingBatchRef.current = null;
+      batchDraw.open(batch.prize, batch.slots);
+      return;
+    }
     const w = poolRef.current[pendingIndexRef.current];
     if (w) setModalWinner(w);
+  }
+
+  // "Absent → redraw": the absentee joins the skipped (they survive a mode
+  // switch, like "remove and draw again") and only their place is redrawn.
+  function markAbsent(index: number) {
+    const batch = batchDraw.batch;
+    if (!batch || batchDraw.confirming) return;
+    const plan = planAbsent(batch.slots, index, skipIds);
+    if (!plan) return;
+    setSkipIds((s) => new Set(s).add(plan.absentId));
+    // `skipIds` is not updated until the next render: `plan.skipIds` already
+    // holds the absentee. The replacement is drawn inside the state update.
+    batchDraw.replaceSlot(index, activePool, plan.skipIds);
+  }
+
+  async function confirmBatch() {
+    const result = await batchDraw.confirm();
+    if (result === "ignored") return;
+    // Units left moved (or the stock was stale): refresh it either way.
+    prizeCatalog.reload().catch(() => undefined);
+    if (result === "failed") {
+      // A 409 means the list is stale too (someone already won elsewhere).
+      reload().catch(() => undefined);
+      return;
+    }
+    batchSetup.resetCount();
+    setBusy(true);
+    setLoadError(null);
+    try {
+      await reload();
+    } catch {
+      setLoadError(m.reloadFailed);
+    } finally {
+      setBusy(false);
+    }
   }
 
   async function confirmWinner(prize: string) {
@@ -335,6 +422,8 @@ export function RuletaClient({ skipIds, setSkipIds }: Props) {
     setBusy(true);
     try {
       await undoWinnerApi(id);
+      // The undone winner gives its catalog unit back.
+      prizeCatalog.reload().catch(() => undefined);
       await reload();
     } catch {
       setLoadError(m.undoFailed);
@@ -380,9 +469,23 @@ export function RuletaClient({ skipIds, setSkipIds }: Props) {
   }
 
   function openImport() {
-    if (spinning || modalWinner || busy) return;
+    if (spinning || awaitingConfirm || busy) return;
     setShowImport(true);
   }
+
+  function openPrizeCatalog() {
+    if (spinning || awaitingConfirm || busy) return;
+    setShowPrizeCatalog(true);
+    // `remaining` moves with every confirmed / undone winner: refresh on open.
+    prizeCatalog.reload().catch(() => undefined);
+  }
+
+  // The winners modal groups by catalog prize with `remaining`: refresh it
+  // every time the modal opens.
+  const reloadPrizeCatalog = prizeCatalog.reload;
+  useEffect(() => {
+    if (showWinners) reloadPrizeCatalog().catch(() => undefined);
+  }, [showWinners, reloadPrizeCatalog]);
 
   // Resolves with the server summary; rejects when the import fails so the
   // modal can show the error and keep its preview. `busy` pauses the polling.
@@ -432,7 +535,7 @@ export function RuletaClient({ skipIds, setSkipIds }: Props) {
           <AppModeToggle
             disabled={
               spinning ||
-              modalWinner !== null ||
+              awaitingConfirm ||
               busy ||
               overlayOpen ||
               deletingId !== null ||
@@ -442,16 +545,15 @@ export function RuletaClient({ skipIds, setSkipIds }: Props) {
           <DrawModeSelector
             value={drawMode}
             onChange={setDrawMode}
-            disabled={spinning || modalWinner !== null}
+            disabled={spinning || awaitingConfirm}
           />
           <button
             onClick={() => setShowQr(true)}
-            className="whitespace-nowrap rounded-lg bg-white/10 px-4 py-2 text-sm font-semibold text-white transition hover:bg-white/20"
+            className={`whitespace-nowrap ${buttonClass("secondary")}`}
           >
             {m.showQr}
           </button>
-          <span className="hidden items-center gap-1.5 whitespace-nowrap rounded-md bg-green-500/10 xl:inline-flex px-2 py-1 text-xs font-medium text-green-400 ring-1 ring-inset ring-green-500/20">
-            <span className="h-1.5 w-1.5 rounded-full bg-green-400" />
+          <span className="hidden whitespace-nowrap rounded-md bg-green-500/10 px-2 py-1 text-xs font-medium text-green-400 ring-1 ring-inset ring-green-500/20 xl:inline-flex">
             {m.privateBadge}
           </span>
           <HeaderMenu
@@ -461,7 +563,9 @@ export function RuletaClient({ skipIds, setSkipIds }: Props) {
               downloadParticipantsCsv(participants)
             }
             onImportCsv={openImport}
-            importDisabled={spinning || modalWinner !== null || busy}
+            importDisabled={spinning || awaitingConfirm || busy}
+            onPrizeCatalog={openPrizeCatalog}
+            prizeCatalogDisabled={spinning || awaitingConfirm || busy}
             onDeleteAll={deleteAllParticipants}
             deletingAll={deletingAll}
             soundOn={soundOn}
@@ -501,6 +605,60 @@ export function RuletaClient({ skipIds, setSkipIds }: Props) {
             </div>
 
             <div className="flex flex-none flex-col items-center gap-2 lg:gap-3">
+              {prizeCatalog.prizes.length > 0 && (
+                <fieldset
+                  disabled={spinning || awaitingConfirm || busy}
+                  className="flex flex-wrap items-end justify-center gap-2 disabled:opacity-50"
+                >
+                  <label className="flex flex-col gap-1 text-left">
+                    <span className="text-xs font-medium text-white/60">
+                      {bm.prizeLabel}
+                    </span>
+                    <select
+                      value={batchSetup.selectValue}
+                      onChange={(e) => batchSetup.selectPrize(e.target.value)}
+                      className={`h-9 max-w-[min(22rem,80vw)] rounded-lg border border-white/15 bg-panel-sunken px-3 text-sm text-white outline-none transition focus:border-primary ${FOCUS_RING}`}
+                    >
+                      {prizeCatalog.prizes.map((p) => (
+                        <option
+                          key={p.id}
+                          value={p.id}
+                          disabled={p.remaining <= 0}
+                        >
+                          {p.remaining > 0
+                            ? fill(bm.prizeOption, {
+                                name: p.name,
+                                left: String(p.remaining),
+                              })
+                            : fill(bm.soldOutOption, { name: p.name })}
+                        </option>
+                      ))}
+                      <option value={FREE_DRAW}>{bm.freeOption}</option>
+                    </select>
+                  </label>
+                  {batchSetup.prize && (
+                    <div className="flex flex-col gap-1 text-left">
+                      <label
+                        htmlFor={countInputId}
+                        className="text-xs font-medium text-white/60"
+                      >
+                        {bm.countLabel}
+                      </label>
+                      <NumberStepper
+                        id={countInputId}
+                        value={batchSetup.countValue}
+                        onChange={batchSetup.setCountValue}
+                        onBlur={batchSetup.normalizeCount}
+                        min={1}
+                        max={batchSetup.max}
+                        label={bm.countLabel}
+                        invalid={batchSetup.count === null}
+                      />
+                    </div>
+                  )}
+                </fieldset>
+              )}
+
               <button
                 onClick={spin}
                 disabled={!canSpin}
@@ -514,7 +672,7 @@ export function RuletaClient({ skipIds, setSkipIds }: Props) {
                   {winners.length > 0 && (
                     <button
                       onClick={() => setShowWinners(true)}
-                      className="rounded-lg bg-white/10 px-4 py-2 text-sm font-medium text-white/90 transition hover:bg-white/20"
+                      className={buttonClass("secondary")}
                     >
                       {fill(m.viewWinners, { n: String(winners.length) })}
                     </button>
@@ -523,7 +681,7 @@ export function RuletaClient({ skipIds, setSkipIds }: Props) {
                   <button
                     onClick={resetRound}
                     disabled={busy}
-                    className="text-sm text-white/50 underline transition hover:text-white disabled:opacity-40"
+                    className={buttonClass("ghost")}
                   >
                     {m.resetDraw}
                   </button>
@@ -570,12 +728,26 @@ export function RuletaClient({ skipIds, setSkipIds }: Props) {
         />
       )}
 
+      {batchDraw.batch && (
+        <BatchRevealModal
+          prize={batchDraw.batch.prize}
+          slots={batchDraw.batch.slots}
+          confirming={batchDraw.confirming}
+          error={batchDraw.error}
+          reducedMotion={reducedMotion}
+          onConfirm={confirmBatch}
+          onAbsent={markAbsent}
+          onCancel={batchDraw.discard}
+        />
+      )}
+
       {showWinners && (
         <WinnersModal
           winners={winners}
+          prizes={prizeCatalog.prizes}
           busy={busy}
           onClose={() => setShowWinners(false)}
-          onExportCsv={() => downloadWinnersCsv(winners)}
+          onExportCsv={() => downloadWinnersCsv(winners, prizeCatalog.prizes)}
           onUndo={undoWinner}
           onEditPrize={editPrize}
           onNotify={notification.notify}
@@ -597,6 +769,13 @@ export function RuletaClient({ skipIds, setSkipIds }: Props) {
         <ImportCsvModal
           onClose={() => setShowImport(false)}
           onImport={runImport}
+        />
+      )}
+
+      {showPrizeCatalog && (
+        <PrizeCatalogModal
+          catalog={prizeCatalog}
+          onClose={() => setShowPrizeCatalog(false)}
         />
       )}
 

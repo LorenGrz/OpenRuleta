@@ -10,8 +10,10 @@ import {
 } from "react";
 
 import { siteConfig } from "@openruleta/config";
+import { ICON_BUTTON } from "@/components/buttons";
 
 const m = siteConfig.ruleta.messages;
+const catalogMessages = siteConfig.ruleta.prizeCatalog.messages;
 
 type RaffleItems = {
   /** Raffle-only menu items (default). */
@@ -22,6 +24,10 @@ type RaffleItems = {
   onImportCsv: () => void;
   /** Importing is blocked during a spin, with a winner modal open, or while busy. */
   importDisabled: boolean;
+  /** Opens the prize catalog ("Prizes"). */
+  onPrizeCatalog: () => void;
+  /** Blocked under the same conditions as importing. */
+  prizeCatalogDisabled: boolean;
   onDeleteAll: () => void;
   deletingAll: boolean;
 };
@@ -125,7 +131,7 @@ export function HeaderMenu(props: Props) {
         aria-label={open ? m.menuClose : m.menuOpen}
         title={m.menu}
         onClick={() => setOpen((o) => !o)}
-        className="grid h-9 w-9 place-items-center rounded-lg bg-white/10 text-white transition hover:bg-white/20"
+        className={ICON_BUTTON}
       >
         <svg
           viewBox="0 0 24 24"
@@ -144,7 +150,7 @@ export function HeaderMenu(props: Props) {
           id={menuId}
           role="menu"
           aria-label={m.menu}
-          className="absolute right-0 top-full z-[150] mt-2 w-56 overflow-hidden rounded-lg border border-white/10 bg-[#151515] py-1 shadow-xl"
+          className="absolute right-0 top-full z-[150] mt-2 w-56 overflow-hidden rounded-lg border border-white/10 bg-panel-sunken py-1 shadow-xl"
         >
           {raffle && (
             <>
@@ -196,6 +202,20 @@ export function HeaderMenu(props: Props) {
                 type="button"
                 role="menuitem"
                 tabIndex={-1}
+                disabled={raffle.prizeCatalogDisabled}
+                onClick={() => runAndClose(raffle.onPrizeCatalog)}
+                className={itemClass}
+              >
+                {catalogMessages.menuItem}
+              </button>
+
+              <button
+                ref={(el) => {
+                  itemRefs.current[4] = el;
+                }}
+                type="button"
+                role="menuitem"
+                tabIndex={-1}
                 disabled={raffle.deletingAll}
                 onClick={() => runAndClose(raffle.onDeleteAll)}
                 className={`${itemClass} text-error hover:bg-error/15`}
@@ -207,7 +227,7 @@ export function HeaderMenu(props: Props) {
 
           <button
             ref={(el) => {
-              itemRefs.current[4] = el;
+              itemRefs.current[5] = el;
             }}
             type="button"
             role="menuitem"

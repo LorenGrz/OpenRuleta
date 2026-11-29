@@ -6,6 +6,9 @@ import { siteConfig } from "@openruleta/config";
 import { maskDoc } from "@openruleta/core";
 
 import type { Participant } from "@/lib/api";
+import { ICON_BUTTON_DANGER } from "@/components/buttons";
+import { XIcon } from "@/components/icons";
+import { fill } from "@/lib/fill";
 
 const m = siteConfig.ruleta.messages;
 const doc = siteConfig.form.docField;
@@ -60,12 +63,8 @@ export function ParticipantsPanel({
     <aside className="flex h-full w-full flex-col border-l border-white/10 bg-[#0a0a0a]">
       <div className="border-b border-white/10 p-5">
         <div className="mb-3 flex items-center justify-between">
-          <h2 className="flex items-center gap-2 text-base font-semibold text-white">
+          <h2 className="text-base font-semibold text-white">
             {m.participantsHeading.replace("{n}", String(participants.length))}
-            <span className="relative flex h-2 w-2">
-              <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-green-400 opacity-75" />
-              <span className="relative inline-flex h-2 w-2 rounded-full bg-green-500" />
-            </span>
           </h2>
           <span className="text-[11px] text-white/40">
             {m.inPlay.replace("{n}", String(active))}
@@ -88,7 +87,7 @@ export function ParticipantsPanel({
             value={query}
             onChange={(e) => setQuery(e.target.value)}
             placeholder={m.searchPlaceholder}
-            className="w-full rounded-lg border border-white/10 bg-[#151515] py-2 pl-9 pr-3 text-sm text-white placeholder-white/40 outline-none focus:border-primary focus:ring-1 focus:ring-primary"
+            className="w-full rounded-lg border border-white/10 bg-panel-sunken py-2 pl-9 pr-3 text-sm text-white placeholder-white/40 outline-none focus:border-primary focus:ring-1 focus:ring-primary"
           />
         </div>
 
@@ -120,7 +119,7 @@ export function ParticipantsPanel({
                   "flex items-center justify-between rounded-lg p-3",
                   isNew
                     ? "border border-primary/50 bg-primary/20"
-                    : "bg-[#151515]",
+                    : "bg-panel-sunken",
                   isOut ? "opacity-40" : "",
                 ].join(" ")}
               >
@@ -152,10 +151,10 @@ export function ParticipantsPanel({
                     onClick={() => onDelete(p.id, p.name)}
                     disabled={deletingId === p.id}
                     title={m.deleteEntry}
-                    aria-label={`${m.deleteEntry}: ${p.name}`}
-                    className="grid h-6 w-6 place-items-center rounded-md text-white/30 transition hover:bg-error/20 hover:text-error disabled:opacity-40"
+                    aria-label={fill(m.deleteEntryAriaLabel, { name: p.name })}
+                    className={ICON_BUTTON_DANGER}
                   >
-                    {deletingId === p.id ? "…" : "✕"}
+                    {deletingId === p.id ? "…" : <XIcon />}
                   </button>
                 </div>
               </div>

@@ -77,20 +77,56 @@ type-checked. What lives here:
   edits the live list from "Edit prizes" (name up to 40 characters, integer
   weight 0-100); it is stored in `localStorage`, not in config. Keep the default
   prizes generic, no real brands.
-- `ruleta.csv.{filenamePrefix,headers}` (winners export) and the participants
-  export. CSV **import** (wheel menu → "Import CSV"): `importHeaders`,
+- `ruleta.prizeCatalog.*` — the raffle's prize catalog (prizes with
+  quantities, stored in the database, edited from the wheel's "Prizes" menu
+  item; not the stand prize wheel). `exampleSeed[]`:
+  `{ name, sponsor, quantity, logoUrl }` (`sponsor` / `logoUrl` nullable),
+  fictitious, loaded only by `pnpm mock:seed` into the mock store; a fresh
+  mock store and a real database start with an empty catalog. `messages.*`:
+  menu item, modal, units left (`{remaining}` / `{quantity}`), the logo
+  picker (`logoNone`, `logoEmpty`, `logoLoadFailed`), client validation
+  (`{max}` / `{n}`) and the `route*` error bodies of `/api/prizes`,
+  `/api/winners/batch` and `/api/logos`. The logo is picked from the images
+  in `apps/ruleta/public/logos/` (listed by the read-only `GET /api/logos`;
+  plain image file names only, see `apps/ruleta/src/lib/logos.ts`). Limits (80-character name and sponsor, quantity
+  1-10,000, logo path of up to 300 characters starting with `/` under the
+  ruleta's `public/`) live in `apps/ruleta/src/lib/prizeCatalog.ts`; the
+  length limits come from `packages/core/src/prize-rules.ts` and match the
+  `prizes` check constraints in `supabase/schema.sql`.
+- `ruleta.batchDraw.messages.*` — the batch draw (only shown when the
+  catalog has prizes). Draw bar: `prizeLabel`, `freeOption` (the
+  single-winner, free-text-prize draw), `prizeOption` (`{name}` / `{left}`),
+  `soldOutOption` (`{name}`), `countLabel` (also names its − / + buttons).
+  Reveal: `revealHeading` (`{prize}` / `{n}`), `revealHeadingOne`
+  (`{prize}`), `cardAriaLabel` (`{n}` / `{total}`), `absentRedraw`,
+  `absentRedrawAriaLabel` (`{name}`), `emptySlot` (a place left empty when
+  nobody is left to redraw), `confirmAll`, `confirming`, `cancel`. Confirm
+  errors: `errorOutOfStock`, `errorAlreadyWon`, `errorConfirmFailed` (any
+  other failure).
+- `ruleta.csv.{filenamePrefix,headers}` — the winners export. `headers` holds
+  its 6 columns, `[name, email, document, prize, sponsor, won_at]`: `prize`
+  is the name stored with the winner, `sponsor` comes from the catalog (empty
+  for a free-text prize). `participantsFilenamePrefix` /
+  `participantsHeaders` are the participants export. CSV **import** (wheel
+  menu → "Import CSV"): `importHeaders`,
   `importTemplateFilename`, `importTemplateRows` (fictitious example rows of the
   downloadable template) and `importAliases` (accepted header names per
   `name`/`email`/`document`, case/accent-insensitive; add the language of your
   event). Rows are validated with the `form.*` rules (`nameMinLength`,
   `docField`, error messages); an old export with 3-digit documents is rejected
   by `docField.pattern`, reported per line.
+- `ruleta.winnersByPrize.*` — the "Winners" modal grouped by catalog prize:
+  `groupHeading` (`{name}`, `{delivered}`, `{quantity}`; same numbers as the
+  catalog), `groupEmpty` (a prize nobody won yet) and `uncatalogedHeading`
+  (`{n}`, winners with a free-text prize). Without catalog winners the modal
+  is the plain list.
 - `ruleta.email.{from,subject,body}` — the winner email. `{name}` / `{prize}`
   placeholders; blank lines in `body` = paragraphs. Simulated (nothing sent)
   unless the ruleta has `SMTP_USER` + `SMTP_PASS` (see the env table); then it
   goes out over SMTP from that account, keeping `from`'s display name.
 - `ruleta.messages.*` — every string the wheel renders, incl. `confirm()` dialogs
-  with `{name}` / `{n}` placeholders.
+  with `{name}` / `{n}` placeholders and `stepperDecrease` / `stepperIncrease`
+  (`{label}`: the − / + buttons of number inputs).
 - `sponsors[]` / `collaborators[]` — `{ name, src?, tier? }`. `src` is a path into
   `public/` (see §3); omit `src` for a name-only card.
 
@@ -98,8 +134,11 @@ type-checked. What lives here:
 
 Tailwind v4 `@theme` block. Change the `--color-*` variables (`--color-primary`,
 `--color-primary-deep`, `--color-ink`, `--color-surface`, `--color-tint`,
-`--color-input-border`, `--color-error`) — they generate the `bg-primary`,
-`text-ink`, … utilities used across both apps.
+`--color-input-border`, `--color-error`, and the wheel's dialog colours
+`--color-panel`, `--color-panel-sunken`, `--color-heading`) — they generate the
+`bg-primary`, `text-ink`, `bg-panel`, … utilities used across both apps. The
+wheel's modal shell (`MODAL_BACKDROP`, `MODAL_PANEL`, `MODAL_TITLE`) lives in
+`apps/ruleta/src/components/modal.ts`.
 
 Font is a compile-time API, so it can't live in config:
 
@@ -131,7 +170,9 @@ Replace the placeholder SVGs. The `assets.*` and `sponsors[].src` /
 ### Recipe: adapt to "MyConf 2027"
 
 1. `packages/config/src/index.ts`: set `name`, `slug: "myconf-2027"`, `lang`,
-   `locale`; rewrite `form.messages` / `ruleta.messages` in the event language;
+   `locale`; rewrite `form.messages` / `ruleta.messages` (plus
+   `ruleta.prizeCatalog.messages`, `ruleta.batchDraw.messages` and
+   `ruleta.winnersByPrize`) in the event language;
    replace `sponsors` / `collaborators` with the real lists (add their logo files
    in step 4); set `ruleta.defaultTitle`.
 2. `packages/ui/src/theme.css`: set `--color-primary` etc. to the event palette.
@@ -158,6 +199,54 @@ emails over 254 and control characters are rejected as invalid rows.
 Limits and caveats: a file with more than 10,000 valid rows is rejected by the
 modal (split it); a network cut mid-import can leave some rows imported, and on
 retry those rows count as `duplicates` (retrying is safe, nothing is overwritten).
+
+### Prize catalog API
+
+All on the ruleta (service role), JSON bodies, every body revalidated
+server-side with the rules of `apps/ruleta/src/lib/prizeCatalog.ts` (ids
+are trimmed and lowercased, so Postgres and the mock store match the same
+UUID). Errors are
+`{ error, code }`: `code` is machine-readable, `error` the user-facing text
+from `ruleta.prizeCatalog.messages` (`route*`), except 415, which reuses
+`ruleta.messages.importUnsupportedType`. Every route answers 500 `failed` on an
+unexpected error, and every POST / PATCH answers 415 `unsupported_type`
+without a `Content-Type: application/json` (DELETE does not check it).
+
+- `GET /api/prizes` → `{ prizes: Prize[] }` in catalog order (`sortOrder`,
+  then creation), where `Prize` is
+  `{ id, name, sponsor, quantity, logoUrl, sortOrder, remaining }` and
+  `remaining = quantity - count(participants where prize_id = id)`.
+- `POST /api/prizes { name, sponsor?, quantity, logoUrl? }` → `{ prize }`,
+  appended at the end of the catalog. `sponsor` / `logoUrl` may be omitted,
+  `null` or `""` (stored as null). 400 `invalid_body`.
+- `PATCH /api/prizes { id, name?, sponsor?, quantity?, logoUrl? }` →
+  `{ prize }`. Absent keys stay as they are; at least one is required.
+  400 `invalid_id` / `invalid_body`, 404 `not_found`, 409
+  `quantity_below_delivered` (quantity below the units already given out).
+- `DELETE /api/prizes { id }` → `{ ok: true }`. 400 `invalid_id`, 404
+  `not_found`, 409 `has_winners`.
+- `POST /api/winners/batch { prizeId, participantIds }` →
+  `{ winners: Participant[] }` in `participantIds` order, with `wonAt`,
+  `prizeId` and `prize` (the prize name) set. `participantIds` holds 1 to
+  10,000 distinct UUIDs. All or nothing via the SQL function
+  `assign_prize_batch`: it locks the prize row, then checks that the prize
+  exists, every participant exists, nobody already won and enough units are
+  left; the mock store applies the same rules in the same order. 400
+  `invalid_body` (not an object, no ids, too many or repeated ids) /
+  `invalid_id` (a non-UUID id), 404 `not_found` (prize) /
+  `participant_not_found`, 409 `out_of_stock` / `already_won`.
+- `GET /api/logos` → `{ logos: string[] }`: the `/logos/<name>` URLs of the
+  image files in `apps/ruleta/public/logos/`, sorted, for the catalog's logo
+  picker; `[]` when the folder does not exist. Read-only, no input: only
+  plain image file names are listed (`apps/ruleta/src/lib/logos.ts`). 500
+  `failed` when the folder cannot be read.
+
+Winners of a catalog prize carry `prizeId`; `prize` keeps the name as a
+snapshot. Undo and reset clear `prize_id` too. The client calls live in
+`apps/ruleta/src/lib/api.ts` (`fetchPrizes`, `createPrize`, `updatePrize`,
+`deletePrize`, `assignPrizeBatch`, `fetchLogos`, all rejecting with
+`PrizeCatalogApiError`).
+Decision: [ADR 0004](docs/decisions/0004-prize-catalog-batch-draw.md).
 
 ## QR poster
 
@@ -187,7 +276,18 @@ Needed for a real event; skip for local/visual work (mock store covers it).
 2. SQL Editor → paste [`supabase/schema.sql`](supabase/schema.sql) → run. It is
    idempotent. Creates `public.participants`, a case-insensitive unique index on
    `email` (drives the `409` on duplicates), the RLS policies both apps rely on,
-   and `app_ping()` for the keep-alive route.
+   `app_ping()` for the keep-alive route, and the prize catalog: the
+   `public.prizes` table (no `anon` access), `participants.prize_id`, the
+   `assign_prize_batch` function (service role only) and a trigger that keeps
+   prizes with winners from being deleted or shrunk below the units given out.
+
+   **Existing project:** run the script again **before** deploying this
+   version, to add the prize catalog objects above (`public.prizes`,
+   `participants.prize_id`, `assign_prize_batch`, the trigger). Without them
+   the wheel's participant list fails (it reads `prize_id`), `pnpm dev` falls back
+   to the mock store (its startup probe reads `prize_id` and the
+   `prizes` table) and `/api/prizes` /
+   `/api/winners/batch` fail. Re-running it is safe: it is idempotent.
 3. Env files — Next.js reads `.env.local` from **each app's own directory**:
 
    ```bash
@@ -246,7 +346,11 @@ Uses the **service_role key** and its API routes (incl.
    `document` column the form and the wheel's list fail. It moves the anon
    insert grant from `doc_last3` to `document`, so the old form stops accepting
    sign-ups between the SQL and the deploy: don't migrate with sign-ups open.
-   A rollback needs the `doc_last3` grant restored.
+   A rollback needs the `doc_last3` grant restored. The same run adds the
+   prize catalog (`prizes`, `participants.prize_id`, `assign_prize_batch`, the
+   guard trigger), which the wheel needs: without it `pnpm dev` falls back to
+   the mock store and the prize routes fail. The script is idempotent, so
+   running it again is safe.
 5. Vercel: `pnpm dlx vercel link` → **Root Directory** `apps/form`, function
    region `gru1` (or the one closest to the Supabase project), env
    `NEXT_PUBLIC_SUPABASE_URL` + `SUPABASE_ANON_KEY` → deploy.
@@ -295,14 +399,13 @@ These rules describe this repo's CURRENT reality, detected by `project-init`'s `
 | Branch names observed: feature/ (10),fix/ (4),docs/ (2) | this section | nothing (convention only) |
 | PRs merged into `master` via merge commit (17 of last 30 commits are merges) | this section | nothing (convention only) |
 | ~100% of the last 41 commit subjects on `master` are Conventional Commits | this section | nothing (convention only) |
-| No CI configured | this section | nothing (convention only) |
+| CI: typecheck, lint, test, build on every PR and push to `master` | this section | `.github/workflows/ci.yml` |
 | Repo allows: squash=true, merge-commit=true, rebase=true; delete-branch-on-merge=false | this section | GitHub repo settings (`gh repo view`) |
 
 Changing any rule above: update this table and every enforcement point in the same change, and record it in `docs/decisions/`.
 
 ### Recommended (not enforced yet)
 - Branch protection on `master` (required status checks, no force-push).
-- CI that runs lint/typecheck/tests on every PR.
 
 
 ## Documentation rules

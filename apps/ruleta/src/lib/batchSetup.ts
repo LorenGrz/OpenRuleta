@@ -1,0 +1,80 @@
+/** Prize and N of the batch draw bar, as pure rules (no React, no config
+ *  imports; tested with node:test). `useBatchSetup` holds the raw state. */
+
+/** The fields of a catalog prize the draw bar needs. */
+type SetupPrize = { id: string; remaining: number };
+
+/** `<select>` value of the "no prize from the list" option (prize ids are uuids). */
+export const FREE_DRAW = "free";
+
+/** What the operator touched; null means "follow the default". */
+export type BatchSetupState = {
+  /** A prize id, {@link FREE_DRAW}, or null when nothing was picked yet. */
+  choice: string | null;
+  /** Raw text of the N input, or null while untouched (N follows the max). */
+  countDraft: string | null;
+};
+
+export type ResolvedBatchSetup<P extends SetupPrize> = {
+  /** Prize the next spin draws, or null for the single-winner free draw. */
+  prize: P | null;
+  /** Value of the prize `<select>`: a prize id or {@link FREE_DRAW}. */
+  selectValue: string;
+  /** Most winners the next spin can draw: min(units left, pool); 0 without a prize. */
+  max: number;
+  /** Text the N input shows. */
+  countValue: string;
+  /** N to draw, or null when the input does not hold a whole number >= 1. */
+  count: number | null;
+};
+
+/**
+ * Resolves the draw bar:
+ * - The prize is the chosen one while it has units left; otherwise (nothing
+ *   chosen yet, or the chosen one ran out) the first prize with units left,
+ *   and the free draw when none has any. {@link FREE_DRAW} always wins.
+ * - `max` = min(units left, pool size).
+ * - N defaults to `max`; a typed N above `max` is capped to it; an empty,
+ *   zero, negative or decimal N gives `count: null`.
+ */
+export function resolveBatchSetup<P extends SetupPrize>(
+  prizes: readonly P[],
+  poolSize: number,
+  state: BatchSetupState,
+): ResolvedBatchSetup<P> {
+  const { choice, countDraft } = state;
+  const available = prizes.filter((p) => p.remaining > 0);
+  const chosen =
+    choice !== null && choice !== FREE_DRAW
+      ? available.find((p) => p.id === choice)
+      : undefined;
+  const prize = choice === FREE_DRAW ? null : (chosen ?? available[0] ?? null);
+  const max = prize ? Math.max(0, Math.min(prize.remaining, poolSize)) : 0;
+
+  // Number("") is 0, so an empty input is invalid too.
+  const parsed = countDraft === null ? max : Number(countDraft);
+  const count =
+    max >= 1 && Number.isInteger(parsed) && parsed >= 1
+      ? Math.min(parsed, max)
+      : null;
+
+  return {
+    prize,
+    selectValue: prize?.id ?? FREE_DRAW,
+    max,
+    countValue: countDraft ?? String(max),
+    count,
+  };
+}
+
+/**
+ * The N draft after the input loses focus: back to "follow the max" (null)
+ * when N is invalid or equals the max, else the N actually used.
+ */
+export function normalizedCountDraft(
+  setup: Pick<ResolvedBatchSetup<SetupPrize>, "count" | "max">,
+): string | null {
+  return setup.count === null || setup.count === setup.max
+    ? null
+    : String(setup.count);
+}

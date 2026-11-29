@@ -129,12 +129,11 @@ export function SlotMode({
               ? {
                   backgroundColor: drawModes.winColor,
                   color: drawModes.winInk,
-                  ["--draw-win" as string]: drawModes.winColor,
                 }
               : {}),
           };
           const tone = won
-            ? "draw-win-pulse border-transparent"
+            ? "draw-win border-transparent"
             : isSelected
               ? "border-transparent bg-primary text-white"
               : "border-white/10 bg-white/[0.06] text-white/85";
@@ -175,7 +174,6 @@ export function SlotMode({
         className="pointer-events-none absolute right-0 h-[calc(var(--row)*0.6)] w-[calc(var(--row)*0.5)]"
         style={{
           top: `calc(var(--row) * ${SIDE_ROWS + 0.2})`,
-          filter: `drop-shadow(0 0 6px ${accent})`,
         }}
       >
         <path d="M20 0 L0 12 L20 24 Z" fill={accent} />

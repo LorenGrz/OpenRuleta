@@ -17,17 +17,13 @@ import {
 } from "@/lib/prizes";
 
 import { useDialog } from "./useDialog";
+import { FOCUS_RING } from "@/components/focusRing";
+import { fill } from "@/lib/fill";
+import { buttonClass, ICON_BUTTON_DANGER } from "@/components/buttons";
+import { XIcon } from "@/components/icons";
+import { MODAL_BACKDROP, MODAL_TITLE, MODAL_PANEL } from "@/components/modal";
 
 const m = siteConfig.ruleta.prizeWheel.messages;
-
-const FOCUS_RING =
-  "focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white";
-
-const fill = (s: string, vars: Record<string, string | number>) =>
-  Object.entries(vars).reduce(
-    (acc, [k, v]) => acc.replaceAll(`{${k}}`, String(v)),
-    s,
-  );
 
 function errorText(code: PrizeDraftError): string {
   switch (code) {
@@ -107,26 +103,20 @@ export function PrizesEditorModal({
   }
 
   return (
-    <div className="fixed inset-0 z-[100] flex items-center justify-center bg-black/80 p-4 backdrop-blur-sm">
+    <div className={MODAL_BACKDROP}>
       <div
         ref={dialogRef}
         role="dialog"
         aria-modal="true"
         aria-labelledby={titleId}
         aria-describedby={hintId}
-        className="flex max-h-[90vh] w-full max-w-xl flex-col rounded-2xl border border-white/10 bg-[#1b1b1b] text-left shadow-2xl"
+        className={`flex max-h-[90vh] w-full max-w-xl flex-col text-left ${MODAL_PANEL}`}
       >
         <header className="flex items-center justify-between gap-3 border-b border-white/10 px-6 py-4">
-          <h3
-            id={titleId}
-            className="text-sm font-semibold uppercase tracking-[0.2em] text-[#abc7ff]"
-          >
+          <h3 id={titleId} className={MODAL_TITLE}>
             {m.editorHeading}
           </h3>
-          <button
-            onClick={onClose}
-            className={`rounded-lg bg-white/10 px-3 py-1.5 text-xs font-medium text-white/80 transition hover:bg-white/20 ${FOCUS_RING}`}
-          >
+          <button onClick={onClose} className={buttonClass("secondary", "sm")}>
             {m.cancel}
           </button>
         </header>
@@ -163,7 +153,7 @@ export function PrizesEditorModal({
                         onChange={(e) =>
                           update(row.id, { name: e.target.value })
                         }
-                        className={`w-full rounded-lg border border-white/15 bg-[#151515] px-3 py-2 text-sm text-white outline-none transition focus:border-primary ${FOCUS_RING}`}
+                        className={`w-full rounded-lg border border-white/15 bg-panel-sunken px-3 py-2 text-sm text-white outline-none transition focus:border-primary ${FOCUS_RING}`}
                       />
                     </div>
                     <div className="w-24">
@@ -183,27 +173,19 @@ export function PrizesEditorModal({
                         onChange={(e) =>
                           update(row.id, { weight: e.target.value })
                         }
-                        className={`w-full rounded-lg border border-white/15 bg-[#151515] px-3 py-2 text-sm text-white outline-none transition focus:border-primary ${FOCUS_RING}`}
+                        className={`w-full rounded-lg border border-white/15 bg-panel-sunken px-3 py-2 text-sm text-white outline-none transition focus:border-primary ${FOCUS_RING}`}
                       />
                     </div>
                     <button
                       type="button"
                       onClick={() => remove(row.id)}
-                      aria-label={`${m.removePrize}: ${row.name || i + 1}`}
+                      aria-label={fill(m.removePrizeAriaLabel, {
+                        name: row.name || i + 1,
+                      })}
                       title={m.removePrize}
-                      className={`grid h-9 w-9 flex-none place-items-center rounded-lg bg-white/10 text-white/70 transition hover:bg-error/20 hover:text-error ${FOCUS_RING}`}
+                      className={ICON_BUTTON_DANGER}
                     >
-                      <svg
-                        aria-hidden
-                        viewBox="0 0 16 16"
-                        className="h-4 w-4"
-                        fill="none"
-                        stroke="currentColor"
-                        strokeWidth="2"
-                        strokeLinecap="round"
-                      >
-                        <path d="M3.5 3.5l9 9M12.5 3.5l-9 9" />
-                      </svg>
+                      <XIcon />
                     </button>
                   </div>
                   {errors.length > 0 && (
@@ -235,14 +217,14 @@ export function PrizesEditorModal({
               type="button"
               onClick={add}
               disabled={draft.length >= MAX_PRIZES}
-              className={`rounded-lg bg-white/10 px-3 py-1.5 text-sm font-medium text-white transition hover:bg-white/20 disabled:cursor-not-allowed disabled:opacity-40 ${FOCUS_RING}`}
+              className={buttonClass("secondary")}
             >
               {m.addPrize} ({draft.length}/{MAX_PRIZES})
             </button>
             <button
               type="button"
               onClick={restore}
-              className={`text-sm text-white/60 underline transition hover:text-white ${FOCUS_RING}`}
+              className={buttonClass("ghost")}
             >
               {m.restoreDefaults}
             </button>
@@ -253,7 +235,7 @@ export function PrizesEditorModal({
           <button
             onClick={save}
             disabled={validation.prizes === null}
-            className={`rounded-lg bg-primary px-4 py-2 text-sm font-semibold text-white transition hover:bg-primary-hover disabled:cursor-not-allowed disabled:opacity-40 ${FOCUS_RING}`}
+            className={buttonClass("primary")}
           >
             {m.save}
           </button>

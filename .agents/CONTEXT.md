@@ -7,6 +7,7 @@ A self-hostable raffle toolkit, backed by Supabase. Two small Next.js apps that 
 ## Stack
 
 - package.json (pnpm) - scripts: build,dev,dev:form,dev:ruleta,format,format:check,lint,mock:reset,mock:seed,poster,test,typecheck
+- Node 24 (`.nvmrc`, `engines.node >=24`); pnpm from `packageManager`.
 
 ## Commands
 
@@ -19,7 +20,10 @@ See AGENTS.md for detected commands.
 
 ## Current state
 
-- `pnpm dev` runs `scripts/dev.mjs`: one startup Supabase probe (`limit=0`); on failure both apps start with `OPENRULETA_MOCK_DB=1` and a console warning. `dev:form`/`dev:ruleta` skip the probe; no runtime/production fallback.
+- CI (ADR 0003): `.github/workflows/ci.yml` runs `pnpm install --frozen-lockfile`,
+  typecheck, lint, test and build on every PR and push to `master`. No
+  `format:check`, no branch protection.
+- `pnpm dev` runs `scripts/dev.mjs`: one startup Supabase probe (`limit=0` on `participants` and `prizes`); on failure both apps start with `OPENRULETA_MOCK_DB=1` and a console warning. `dev:form`/`dev:ruleta` skip the probe; no runtime/production fallback.
 - `apps/ruleta` has two app modes, chosen by `useAppMode` (`localStorage`
   `<slug>-ruleta-app-mode`) in `RuletaApp`: the raffle (`RuletaClient`) and the
   stand prize wheel (`PrizeWheelClient`, no API, no polling).
@@ -32,7 +36,57 @@ See AGENTS.md for detected commands.
   (ADR 0002); it reaches the operator's browser via the local API and is only
   rendered in the CSV exports. The wheel app binds `127.0.0.1`.
 - Skipped participants (`skipIds`) live in `RuletaApp` so they survive a mode switch.
+- Raffle prize catalog (ADR 0004): table `prizes` + `participants.prize_id`
+  (the `prize` text stays as a name snapshot), `remaining` computed from the
+  winners. Core: `listPrizes`/`createPrize`/`updatePrize`/`deletePrize`/
+  `assignPrizeBatch` (`prize-catalog.ts`, its Supabase branch behind the
+  `PrizeDb` surface faked in `prize-catalog-db.test.ts`; SQLSTATE codes in
+  `prize-errors.ts`;
+  the mock store mirrors the SQL function `assign_prize_batch` and the
+  `prizes` guard trigger and must be kept in step with the SQL). Ruleta: route
+  handlers `api/prizes` and `api/winners/batch` (contracts in AGENTS.md),
+  body rules in `lib/prizeCatalog.ts`, client calls in `lib/api.ts`,
+  `usePrizeCatalog` held by `RuletaClient`, `PrizeCatalogModal` from the
+  "Prizes" menu item. The mock store starts with it empty (`pnpm mock:seed`
+  loads the example prizes).
+- Batch draw (catalog not empty): the draw bar picks a prize and N
+  (`useBatchSetup`, default min(units left, pool); a "no prize from the list"
+  option keeps the one-winner flow, untouched with an empty catalog). Spin
+  draws with `lib/pickWinners.ts` (pure), the mode animates once to the first
+  winner, then `BatchRevealModal` (one `BatchRevealCard` per slot) confirms all
+  with `assignPrizeBatch`. Batch state (`Batch = { prize, slots }`, slots in
+  draw order, `null` = empty place) lives in `useBatchDraw`, over the pure
+  reducer and guards of `lib/batchDrawState.ts` (double-confirm guard, a failed
+  confirm keeps the reveal open, `planAbsent`); the draw bar's prize and N rules
+  are `resolveBatchSetup` in `lib/batchSetup.ts`. "Redraw" on a card (its
+  winner is absent) adds the absentee to `skipIds` and redraws only that place (`lib/redrawSlot.ts`,
+  pure: excludes the batch and the absentees); with nobody left the place is
+  empty and "Confirm all" sends the filled ones (disabled with none).
+- `WinnersModal` groups winners by catalog prize once one has a `prizeId`
+  (`groupWinnersByPrize` in `lib/winnersByPrize.ts`): every prize in
+  `sortOrder` with `quantity - remaining`/`quantity`, including prizes nobody
+  won yet, then the free-text winners. The catalog reloads when the modal opens
+  and after an undo. `winnersCsvRows` builds the 6-column winners CSV
+  (with `sponsor`).
+- The SQL (`assign_prize_batch`, the guard trigger) has never run against a
+  real Supabase project, and the multi-prize UI has not been checked in a
+  browser (see `docs/plans/HANDOFF.md`).
+- Shared wheel helpers: `lib/fill.ts` (config `{key}` placeholders),
+  `components/focusRing.ts` (`FOCUS_RING`), `lib/http.ts` (`isJson` for the
+  JSON-only write routes). Catalog length limits and `cleanOptional` live once
+  in core `prize-rules.ts`.
+- One button family: `buttonClass(variant, size)` in `components/buttons.ts`
+  (primary, secondary, ghost, danger; sm, md, lg) plus `ICON_BUTTON` and
+  `ICON_BUTTON_DANGER` (destructive icon buttons); only the
+  big "Spin" pills keep their own style. Number inputs use `NumberStepper`
+  (text input, numeric keyboard, − / +, no native spinner; rules in
+  `lib/stepper.ts`). Every dialog uses `components/modal.ts` (`MODAL_BACKDROP`,
+  or `MODAL_OVERLAY` plus its own z-index, `MODAL_PANEL`, `MODAL_TITLE`) over the theme tokens `panel`,
+  `panel-sunken` and `heading`.
+- Logo picker: `LogoPicker` in the catalog form lists `public/logos/` through
+  the read-only `GET /api/logos` (`lib/logos.ts` keeps plain image names, `lib/logosDir.ts` reads the folder,
+  sorted); `logoUrl` stays the saved path.
 - Draw modes receive `DrawEntry[]` (`{ id, name }`); `Wheel` takes optional
   `fills`, `fullLabels` and `maxWidthClassName`.
 
-Last validated: 2026-10-30
+Last validated: 2026-11-29

@@ -232,11 +232,17 @@ without a `Content-Type: application/json` (DELETE does not check it).
   `invalid_body` (not an object, no ids, too many or repeated ids) /
   `invalid_id` (a non-UUID id), 404 `not_found` (prize) /
   `participant_not_found`, 409 `out_of_stock` / `already_won`.
+- `GET /api/logos` → `{ logos: string[] }`: the `/logos/<name>` URLs of the
+  image files in `apps/ruleta/public/logos/`, sorted, for the catalog's logo
+  picker; `[]` when the folder does not exist. Read-only, no input: only
+  plain image file names are listed (`apps/ruleta/src/lib/logos.ts`). 500
+  `failed` when the folder cannot be read.
 
 Winners of a catalog prize carry `prizeId`; `prize` keeps the name as a
 snapshot. Undo and reset clear `prize_id` too. The client calls live in
 `apps/ruleta/src/lib/api.ts` (`fetchPrizes`, `createPrize`, `updatePrize`,
-`deletePrize`, `assignPrizeBatch`, all rejecting with `PrizeCatalogApiError`).
+`deletePrize`, `assignPrizeBatch`, `fetchLogos`, all rejecting with
+`PrizeCatalogApiError`).
 Decision: [ADR 0004](docs/decisions/0004-prize-catalog-batch-draw.md).
 
 ## QR poster

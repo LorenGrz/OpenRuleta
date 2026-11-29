@@ -82,7 +82,7 @@ See AGENTS.md for detected commands.
   `lib/stepper.ts`). Modals share the existing shell (`bg-[#1b1b1b]`, small
   caps `text-[#abc7ff]` title).
 - Logo picker: `LogoPicker` in the catalog form lists `public/logos/` through
-  the read-only `GET /api/logos` (`lib/logos.ts` keeps plain image names,
+  the read-only `GET /api/logos` (`lib/logos.ts` keeps plain image names, `lib/logosDir.ts` reads the folder,
   sorted); `logoUrl` stays the saved path.
 - Draw modes receive `DrawEntry[]` (`{ id, name }`); `Wheel` takes optional
   `fills`, `fullLabels` and `maxWidthClassName`.

@@ -15,6 +15,7 @@ import type { ParticipantInput } from "@openruleta/core";
 import { Wordmark } from "@openruleta/ui";
 
 import { AppModeToggle } from "@/components/AppModeToggle";
+import { BatchRevealModal } from "@/components/BatchRevealModal";
 import { CollaboratorCarousel } from "@/components/CollaboratorCarousel";
 import { DrawModeSelector } from "@/components/draw/DrawModeSelector";
 import { getDrawMode } from "@/components/draw/registry";
@@ -32,8 +33,15 @@ import { SponsorCarousel } from "@/components/SponsorCarousel";
 import { WinnerModal } from "@/components/WinnerModal";
 import { WinnersModal } from "@/components/WinnersModal";
 import { usePrizeCatalog } from "@/components/usePrizeCatalog";
+import {
+  FREE_DRAW,
+  useBatchDraw,
+  useBatchSetup,
+  type Batch,
+} from "@/components/useBatchDraw";
 import { useSoundPreference } from "@/components/useSoundPreference";
 import { downloadCsv, toCsv } from "@/lib/csv";
+import { pickWinners } from "@/lib/pickWinners";
 import { winnersCsvRows } from "@/lib/winnersByPrize";
 import { useWinnerNotification } from "@/lib/useWinnerNotification";
 import { useSoundEngine } from "@/lib/sound/useSoundEngine";
@@ -52,6 +60,7 @@ import {
 
 const POLL_MS = 5000;
 const m = siteConfig.ruleta.messages;
+const bm = siteConfig.ruleta.batchDraw.messages;
 const fill = (s: string, vars: Record<string, string>) =>
   Object.entries(vars).reduce((acc, [k, v]) => acc.replaceAll(`{${k}}`, v), s);
 
@@ -122,6 +131,9 @@ export function RuletaClient({ skipIds, setSkipIds }: Props) {
   // Frozen list the current spin resolves against.
   const poolRef = useRef<Participant[]>([]);
   const pendingIndexRef = useRef(0);
+  // Batch drawn by the current spin (a catalog prize was chosen), revealed
+  // on settle instead of the single-winner modal.
+  const pendingBatchRef = useRef<Batch | null>(null);
   // True only while a spin's animation is actually in flight (I2): guards
   // handleSettled against a stray call from a remounted draw mode (e.g. one
   // triggered by a mode switch from another tab) reopening/rewinding the
@@ -153,6 +165,14 @@ export function RuletaClient({ skipIds, setSkipIds }: Props) {
     () => participants.filter((p) => !p.wonAt && !skipIds.has(p.id)),
     [participants, skipIds],
   );
+
+  // Batch draw (catalog prize + N). With an empty catalog `batchSetup.prize`
+  // is null and the single-winner draw below is unchanged.
+  const batchDraw = useBatchDraw();
+  const batchSetup = useBatchSetup(prizeCatalog.prizes, activePool.length);
+  const batchOpen = batchDraw.batch !== null;
+  // A drawn result (one winner or a batch) is waiting on the operator.
+  const awaitingConfirm = modalWinner !== null || batchOpen;
 
   const newestId = useMemo(() => {
     if (participants.length === 0) return null;
@@ -198,13 +218,13 @@ export function RuletaClient({ skipIds, setSkipIds }: Props) {
 
     run();
     const id = setInterval(() => {
-      if (!spinning && !modalWinner && !busy) run();
+      if (!spinning && !modalWinner && !batchOpen && !busy) run();
     }, POLL_MS);
     return () => {
       cancelled = true;
       clearInterval(id);
     };
-  }, [spinning, modalWinner, busy, applyList]);
+  }, [spinning, modalWinner, batchOpen, busy, applyList]);
 
   async function manualRefresh() {
     setRefreshing(true);
@@ -217,9 +237,14 @@ export function RuletaClient({ skipIds, setSkipIds }: Props) {
     }
   }
 
-  const canSpin = activePool.length > 0 && !spinning && !modalWinner && !busy;
+  const canSpin =
+    activePool.length > 0 &&
+    !spinning &&
+    !awaitingConfirm &&
+    !busy &&
+    (batchSetup.prize === null || batchSetup.count !== null);
   // The frozen pool and winner stay on stage until the winner is confirmed or skipped.
-  const drawInFlight = draw !== null && (spinning || modalWinner !== null);
+  const drawInFlight = draw !== null && (spinning || awaitingConfirm);
   // While a draw is in flight, keep rendering the mode it was spun with
   // (I2): a mode switch from another tab must not remount the running
   // scene, which would replay its animation and call onSettled() again.
@@ -229,7 +254,18 @@ export function RuletaClient({ skipIds, setSkipIds }: Props) {
   function spin() {
     if (!canSpin) return;
     const pool = activePool;
-    const idx = Math.floor(Math.random() * pool.length);
+    let idx: number;
+    const { prize, count } = batchSetup;
+    if (prize && count !== null) {
+      // The animation lands on the batch's first winner.
+      const slots = pickWinners(pool, count, []);
+      if (slots.length === 0) return;
+      idx = pool.indexOf(slots[0]);
+      pendingBatchRef.current = { prize, slots };
+    } else {
+      idx = Math.floor(Math.random() * pool.length);
+      pendingBatchRef.current = null;
+    }
     poolRef.current = pool;
     pendingIndexRef.current = idx;
 
@@ -283,8 +319,36 @@ export function RuletaClient({ skipIds, setSkipIds }: Props) {
     if (!spinningRef.current) return;
     spinningRef.current = false;
     setSpinning(false);
+    const batch = pendingBatchRef.current;
+    if (batch) {
+      pendingBatchRef.current = null;
+      batchDraw.open(batch.prize, batch.slots);
+      return;
+    }
     const w = poolRef.current[pendingIndexRef.current];
     if (w) setModalWinner(w);
+  }
+
+  async function confirmBatch() {
+    const result = await batchDraw.confirm();
+    if (result === "ignored") return;
+    // Units left moved (or the stock was stale): refresh it either way.
+    prizeCatalog.reload().catch(() => undefined);
+    if (result === "failed") {
+      // A 409 means the list is stale too (someone already won elsewhere).
+      reload().catch(() => undefined);
+      return;
+    }
+    batchSetup.resetCount();
+    setBusy(true);
+    setLoadError(null);
+    try {
+      await reload();
+    } catch {
+      setLoadError(m.reloadFailed);
+    } finally {
+      setBusy(false);
+    }
   }
 
   async function confirmWinner(prize: string) {
@@ -388,12 +452,12 @@ export function RuletaClient({ skipIds, setSkipIds }: Props) {
   }
 
   function openImport() {
-    if (spinning || modalWinner || busy) return;
+    if (spinning || awaitingConfirm || busy) return;
     setShowImport(true);
   }
 
   function openPrizeCatalog() {
-    if (spinning || modalWinner || busy) return;
+    if (spinning || awaitingConfirm || busy) return;
     setShowPrizeCatalog(true);
     // `remaining` moves with every confirmed / undone winner: refresh on open.
     prizeCatalog.reload().catch(() => undefined);
@@ -454,7 +518,7 @@ export function RuletaClient({ skipIds, setSkipIds }: Props) {
           <AppModeToggle
             disabled={
               spinning ||
-              modalWinner !== null ||
+              awaitingConfirm ||
               busy ||
               overlayOpen ||
               deletingId !== null ||
@@ -464,7 +528,7 @@ export function RuletaClient({ skipIds, setSkipIds }: Props) {
           <DrawModeSelector
             value={drawMode}
             onChange={setDrawMode}
-            disabled={spinning || modalWinner !== null}
+            disabled={spinning || awaitingConfirm}
           />
           <button
             onClick={() => setShowQr(true)}
@@ -483,9 +547,9 @@ export function RuletaClient({ skipIds, setSkipIds }: Props) {
               downloadParticipantsCsv(participants)
             }
             onImportCsv={openImport}
-            importDisabled={spinning || modalWinner !== null || busy}
+            importDisabled={spinning || awaitingConfirm || busy}
             onPrizeCatalog={openPrizeCatalog}
-            prizeCatalogDisabled={spinning || modalWinner !== null || busy}
+            prizeCatalogDisabled={spinning || awaitingConfirm || busy}
             onDeleteAll={deleteAllParticipants}
             deletingAll={deletingAll}
             soundOn={soundOn}
@@ -525,6 +589,66 @@ export function RuletaClient({ skipIds, setSkipIds }: Props) {
             </div>
 
             <div className="flex flex-none flex-col items-center gap-2 lg:gap-3">
+              {prizeCatalog.prizes.length > 0 && (
+                <fieldset
+                  disabled={spinning || awaitingConfirm || busy}
+                  className="flex flex-wrap items-end justify-center gap-2 disabled:opacity-50"
+                >
+                  <label className="flex flex-col gap-1 text-left">
+                    <span className="text-xs font-medium text-white/60">
+                      {bm.prizeLabel}
+                    </span>
+                    <select
+                      value={batchSetup.selectValue}
+                      onChange={(e) => batchSetup.selectPrize(e.target.value)}
+                      className="max-w-[min(22rem,80vw)] rounded-lg border border-white/15 bg-ink px-3 py-2 text-sm text-white outline-none transition focus:border-primary focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-tint"
+                    >
+                      {prizeCatalog.prizes.map((p) => (
+                        <option
+                          key={p.id}
+                          value={p.id}
+                          disabled={p.remaining <= 0}
+                        >
+                          {p.remaining > 0
+                            ? fill(bm.prizeOption, {
+                                name: p.name,
+                                left: String(p.remaining),
+                              })
+                            : fill(bm.soldOutOption, { name: p.name })}
+                        </option>
+                      ))}
+                      <option value={FREE_DRAW}>{bm.freeOption}</option>
+                    </select>
+                  </label>
+                  {batchSetup.prize && (
+                    <label className="flex flex-col gap-1 text-left">
+                      <span className="text-xs font-medium text-white/60">
+                        {bm.countLabel}{" "}
+                        <span className="text-white/40">
+                          {fill(bm.countHint, {
+                            max: String(batchSetup.max),
+                          })}
+                        </span>
+                      </span>
+                      <input
+                        type="number"
+                        inputMode="numeric"
+                        min={1}
+                        max={batchSetup.max}
+                        step={1}
+                        value={batchSetup.countValue}
+                        onChange={(e) =>
+                          batchSetup.setCountValue(e.target.value)
+                        }
+                        onBlur={batchSetup.normalizeCount}
+                        aria-invalid={batchSetup.count === null}
+                        className="w-24 rounded-lg border border-white/15 bg-ink px-3 py-2 text-sm tabular-nums text-white outline-none transition focus:border-primary aria-[invalid=true]:border-error focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-tint"
+                      />
+                    </label>
+                  )}
+                </fieldset>
+              )}
+
               <button
                 onClick={spin}
                 disabled={!canSpin}
@@ -591,6 +715,18 @@ export function RuletaClient({ skipIds, setSkipIds }: Props) {
           onCancel={() => setModalWinner(null)}
           onNotify={() => notification.notify(modalWinner)}
           onClose={() => setModalWinner(null)}
+        />
+      )}
+
+      {batchDraw.batch && (
+        <BatchRevealModal
+          prize={batchDraw.batch.prize}
+          slots={batchDraw.batch.slots}
+          confirming={batchDraw.confirming}
+          error={batchDraw.error}
+          reducedMotion={reducedMotion}
+          onConfirm={confirmBatch}
+          onCancel={batchDraw.discard}
         />
       )}
 

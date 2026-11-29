@@ -254,6 +254,43 @@ export type PrizeCatalogConfig = {
   };
 };
 
+/**
+ * Batch draw: with prizes in the catalog ({@link PrizeCatalogConfig}), the
+ * operator picks a prize and N, spins once and confirms the N winners
+ * together. With an empty catalog none of this shows.
+ */
+export type BatchDrawConfig = {
+  messages: {
+    /** Accessible name of the prize selector in the draw bar. */
+    prizeLabel: string;
+    /** Selector option that keeps the single-winner, free-text-prize draw. */
+    freeOption: string;
+    /** Selector option of a prize. Placeholders: {name}, {left}. */
+    prizeOption: string;
+    /** Option of a prize with nothing left (disabled). Placeholder: {name}. */
+    soldOutOption: string;
+    /** Label of the N input. */
+    countLabel: string;
+    /** Range shown next to the N input. Placeholder: {max}. */
+    countHint: string;
+    /** Reveal heading. Placeholders: {prize}, {n}. */
+    revealHeading: string;
+    /** Reveal heading when only one winner was drawn. Placeholder: {prize}. */
+    revealHeadingOne: string;
+    revealHint: string;
+    /** Accessible name of a card. Placeholders: {n} (place), {total}. */
+    cardAriaLabel: string;
+    confirmAll: string;
+    confirming: string;
+    /** Discards the batch: nobody wins, no unit is given out. */
+    cancel: string;
+    /** Confirm errors (the modal stays open). */
+    errorOutOfStock: string;
+    errorAlreadyWon: string;
+    errorConfirmFailed: string;
+  };
+};
+
 export type SiteConfig = {
   /** Product / event name. */
   name: string;
@@ -343,6 +380,8 @@ export type SiteConfig = {
     prizeWheel: PrizeWheelConfig;
     /** Raffle prize catalog with quantities — see {@link PrizeCatalogConfig}. */
     prizeCatalog: PrizeCatalogConfig;
+    /** Batch draw of N winners of one catalog prize — see {@link BatchDrawConfig}. */
+    batchDraw: BatchDrawConfig;
     csv: {
       filenamePrefix: string;
       /** Winners CSV columns: [name, email, document, prize, sponsor, won_at]. */
@@ -742,6 +781,29 @@ export const siteConfig = defineSiteConfig({
           "Not enough units of this prize left. Draw again with what remains.",
         routeAlreadyWon: "Someone in the draw has already won. Draw again.",
         routeAssignFailed: "Could not confirm the winners.",
+      },
+    },
+    batchDraw: {
+      messages: {
+        prizeLabel: "Prize to draw",
+        freeOption: "No prize from the list (one winner, type the prize)",
+        prizeOption: "{name} ({left} left)",
+        soldOutOption: "{name} (none left)",
+        countLabel: "Winners",
+        countHint: "1 to {max}",
+        revealHeading: "{prize}: {n} winners",
+        revealHeadingOne: "{prize}: 1 winner",
+        revealHint:
+          "Confirm to give one unit to each of them. Cancel if this draw does not count.",
+        cardAriaLabel: "Winner {n} of {total}",
+        confirmAll: "Confirm all",
+        confirming: "Confirming…",
+        cancel: "Cancel draw",
+        errorOutOfStock:
+          "Not enough units of this prize left. Cancel and draw again with what remains.",
+        errorAlreadyWon:
+          "Someone in this draw has already won. Cancel and draw again.",
+        errorConfirmFailed: "Could not confirm the winners. Try again.",
       },
     },
     csv: {

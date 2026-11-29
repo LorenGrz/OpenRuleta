@@ -236,8 +236,11 @@ quantity. A winner of a catalog prize gets `prize_id` plus the prize name in
 `prize` (a snapshot); units left are `quantity` minus those winners. Draws of
 one prize are confirmed in one call to the SQL function `assign_prize_batch`,
 which locks the prize and assigns everyone or no one, so a double click or a
-second tab can never give out more units than exist. With an empty catalog the
-wheel works as before. See
+second tab can never give out more units than exist. With prizes loaded, the
+draw bar picks a prize and how many winners to draw (by default all the units
+left); the draw mode animates once, then every winner shows on a card and
+"Confirm all" gives them the prize together. With an empty catalog the wheel
+works as before. See
 [ADR 0004](docs/decisions/0004-prize-catalog-batch-draw.md).
 
 ## Commands

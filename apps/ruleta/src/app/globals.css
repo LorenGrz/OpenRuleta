@@ -56,3 +56,25 @@ body {
     animation-duration: 0.01ms;
   }
 }
+
+/* Batch reveal: the winner cards are dealt in one after another. */
+@keyframes batch-card-enter {
+  from {
+    opacity: 0;
+    transform: translateY(12px) scale(0.97);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+.batch-card-enter {
+  animation: batch-card-enter 0.45s cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .batch-card-enter {
+    animation: none;
+  }
+}

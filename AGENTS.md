@@ -86,6 +86,11 @@ type-checked. What lives here:
   quantity 1-10,000, logo path starting with `/` under the ruleta's
   `public/`) live in `apps/ruleta/src/lib/prizeCatalog.ts` and match the
   `prizes` check constraints in `supabase/schema.sql`.
+- `ruleta.batchDraw.messages.*` — the batch draw (only shown when the
+  catalog has prizes): prize selector and N input of the draw bar
+  (`{name}`, `{left}`, `{max}` placeholders), the reveal modal (heading with
+  `{prize}` / `{n}`, card label, "Confirm all", cancel) and the confirm errors
+  by code (`out_of_stock`, `already_won`, anything else).
 - `ruleta.csv.{filenamePrefix,headers}` (winners export: name, email,
   document, prize — the name stored with the winner —, sponsor — from the
   catalog, empty for a free-text prize —, won_at) and the participants

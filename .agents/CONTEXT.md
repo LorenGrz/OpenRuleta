@@ -40,9 +40,16 @@ See AGENTS.md for detected commands.
   trigger). Ruleta: `/api/prizes`, `POST /api/winners/batch`, rules in
   `lib/prizeCatalog.ts`, `usePrizeCatalog` held by `RuletaClient`,
   `PrizeCatalogModal` from the "Prizes" menu item. Strings under
-  `siteConfig.ruleta.prizeCatalog`. The draw bar and the one-winner flow do not
-  use the catalog yet; the mock store starts with it empty (`pnpm mock:seed`
-  loads the example prizes).
+  `siteConfig.ruleta.prizeCatalog`. The mock store starts with it empty
+  (`pnpm mock:seed` loads the example prizes).
+- Batch draw (catalog not empty): the draw bar picks a prize and N
+  (`useBatchSetup`, default min(units left, pool); a "no prize from the list"
+  option keeps the one-winner flow, untouched with an empty catalog). Spin
+  draws with `lib/pickWinners.ts` (pure), the mode animates once to the first
+  winner, then `BatchRevealModal` (one `BatchRevealCard` per slot) confirms all
+  with `assignPrizeBatch`. Batch state (`Batch = { prize, slots }`, slots in
+  draw order) lives in `useBatchDraw`; strings under
+  `siteConfig.ruleta.batchDraw`.
 - `WinnersModal` groups winners by catalog prize once one has a `prizeId`
   (`groupWinnersByPrize` in `lib/winnersByPrize.ts`): every prize in
   `sortOrder` with `quantity - remaining`/`quantity`, including prizes nobody

@@ -77,6 +77,15 @@ type-checked. What lives here:
   edits the live list from "Edit prizes" (name up to 40 characters, integer
   weight 0-100); it is stored in `localStorage`, not in config. Keep the default
   prizes generic, no real brands.
+- `ruleta.prizeCatalog.*` — the raffle's prize catalog (prizes with
+  quantities, stored in the database, edited from the wheel's "Prizes" menu
+  item; not the stand prize wheel): `exampleSeed[]` (`{ name, sponsor,
+  quantity, logoUrl }`, fictitious, loaded only by `pnpm mock:seed` into the
+  mock store) and `messages.*` (modal, validation and `/api/prizes` /
+  `/api/winners/batch` error texts). Limits (80-character name and sponsor,
+  quantity 1-10,000, logo path starting with `/` under the ruleta's
+  `public/`) live in `apps/ruleta/src/lib/prizeCatalog.ts` and match the
+  `prizes` check constraints in `supabase/schema.sql`.
 - `ruleta.csv.{filenamePrefix,headers}` (winners export) and the participants
   export. CSV **import** (wheel menu → "Import CSV"): `importHeaders`,
   `importTemplateFilename`, `importTemplateRows` (fictitious example rows of the
@@ -159,6 +168,29 @@ Limits and caveats: a file with more than 10,000 valid rows is rejected by the
 modal (split it); a network cut mid-import can leave some rows imported, and on
 retry those rows count as `duplicates` (retrying is safe, nothing is overwritten).
 
+### Prize catalog API
+
+All on the ruleta, JSON bodies, errors as `{ error, code }` (`error` from
+`ruleta.prizeCatalog.messages`):
+
+- `GET /api/prizes` → `{ prizes: Prize[] }`, where `Prize` is
+  `{ id, name, sponsor, quantity, logoUrl, sortOrder, remaining }` and
+  `remaining = quantity - count(participants where prize_id = id)`.
+- `POST /api/prizes { name, sponsor?, quantity, logoUrl? }` → `{ prize }`.
+- `PATCH /api/prizes { id, ...fields }` → `{ prize }`; 409
+  `quantity_below_delivered` below the units given out.
+- `DELETE /api/prizes { id }` → `{ ok: true }`; 409 `has_winners`.
+- `POST /api/winners/batch { prizeId, participantIds }` → `{ winners }` in
+  input order; 404 `not_found` / `participant_not_found`, 409 `out_of_stock` /
+  `already_won`. All or nothing via the SQL function `assign_prize_batch`
+  (prize row locked); the mock store applies the same rules.
+
+Winners of a catalog prize carry `prizeId`; `prize` keeps the name as a
+snapshot. Undo and reset clear `prize_id` too. The client calls live in
+`apps/ruleta/src/lib/api.ts` (`fetchPrizes`, `createPrize`, `updatePrize`,
+`deletePrize`, `assignPrizeBatch`, all rejecting with `PrizeCatalogApiError`).
+Decision: [ADR 0004](docs/decisions/0004-prize-catalog-batch-draw.md).
+
 ## QR poster
 
 The wheel's "Show QR" button projects `assets.poster` **full-screen**
@@ -187,7 +219,10 @@ Needed for a real event; skip for local/visual work (mock store covers it).
 2. SQL Editor → paste [`supabase/schema.sql`](supabase/schema.sql) → run. It is
    idempotent. Creates `public.participants`, a case-insensitive unique index on
    `email` (drives the `409` on duplicates), the RLS policies both apps rely on,
-   and `app_ping()` for the keep-alive route.
+   `app_ping()` for the keep-alive route, and the prize catalog: the
+   `public.prizes` table (no `anon` access), `participants.prize_id`, the
+   `assign_prize_batch` function (service role only) and a trigger that keeps
+   prizes with winners from being deleted or shrunk below the units given out.
 3. Env files — Next.js reads `.env.local` from **each app's own directory**:
 
    ```bash

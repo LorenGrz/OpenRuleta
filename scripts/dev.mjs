@@ -20,11 +20,12 @@ function readEnvFile(path) {
   return vars;
 }
 
-// `limit=0` checks the table and the `document` column without reading any row.
+// `limit=0` checks the table and the newest columns (`document`, `prize_id`)
+// without reading any row.
 async function probeSupabase(url, key) {
   try {
     const res = await fetch(
-      `${url.replace(/\/$/, "")}/rest/v1/participants?select=id,document&limit=0`,
+      `${url.replace(/\/$/, "")}/rest/v1/participants?select=id,document,prize_id&limit=0`,
       {
         headers: { apikey: key, Authorization: `Bearer ${key}` },
         signal: AbortSignal.timeout(PROBE_TIMEOUT_MS),

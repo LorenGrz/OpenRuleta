@@ -61,7 +61,9 @@ pnpm dev:form     # → http://localhost:3000 — sign someone up; they appear i
 
 Both apps read the same JSON file (under your OS temp dir), so the whole flow —
 sign-up → wheel → winner → CSV export → reset — works offline. `pnpm mock:reset`
-wipes it back to the seed data.
+wipes it back to the seed data (with an empty prize catalog); `pnpm mock:seed`
+writes 100 participants plus the example prizes of
+`siteConfig.ruleta.prizeCatalog.exampleSeed`.
 
 The mock activates automatically whenever `NEXT_PUBLIC_SUPABASE_URL` is unset.
 Force it either way with `OPENRULETA_MOCK_DB=1` (always mock) or `=0` (always
@@ -87,8 +89,9 @@ pnpm install          # once, at the repo root — it's a pnpm workspace
 
 Create a Supabase project (the free tier is plenty), then apply the schema:
 open **SQL Editor**, paste the contents of [`supabase/schema.sql`](supabase/schema.sql),
-and run it. It creates one table, `public.participants`, plus the row-level
-security policies the two apps rely on.
+and run it. It creates `public.participants`, the wheel's prize catalog
+`public.prizes`, the row-level security policies the two apps rely on and the
+`assign_prize_batch` function the wheel confirms prize draws with.
 
 ### 3. Environment variables
 
@@ -215,7 +218,8 @@ writes `apps/ruleta/public/poster.png`, which supersedes the
 
 ## How the data works
 
-One table, `public.participants`. The form inserts `name` / `email` /
+Two tables: `public.participants` and the wheel's prize catalog,
+`public.prizes`. The form inserts `name` / `email` /
 `document` (the full ID, personal data — see
 [ADR 0002](docs/decisions/0002-store-full-document.md); the old `doc_last3`
 column is legacy and no longer written); a unique index on `lower(email)` rejects duplicates with a `409`.
@@ -226,6 +230,15 @@ it adds `notified_at` and `document`, and see the migration note in "Deploying t
 of the list, and pauses polling while it spins or a modal is open, so a
 background refresh can't shift the result mid-animation. The prize wheel mode
 stores nothing in the database (its prizes live in the browser's `localStorage`).
+
+The **prize catalog** ("Prizes" in the wheel's menu) holds prizes with a
+quantity. A winner of a catalog prize gets `prize_id` plus the prize name in
+`prize` (a snapshot); units left are `quantity` minus those winners. Draws of
+one prize are confirmed in one call to the SQL function `assign_prize_batch`,
+which locks the prize and assigns everyone or no one, so a double click or a
+second tab can never give out more units than exist. With an empty catalog the
+wheel works as before. See
+[ADR 0004](docs/decisions/0004-prize-catalog-batch-draw.md).
 
 ## Commands
 

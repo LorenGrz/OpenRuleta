@@ -262,14 +262,14 @@ export async function markNotified(id: string): Promise<WinnerParticipant> {
   throw new NotAWinnerError();
 }
 
-/** Undo a single winner — back in the pool; clears prize and notified_at. */
+/** Undo a single winner — back in the pool; clears prize, prize_id and notified_at. */
 export async function unmarkWinner(id: string): Promise<void> {
   if (isMockDb()) return (await loadMockStore()).mockUnmarkWinner(id);
 
   const supabase = getSupabaseClient(true);
   const { error } = await supabase
     .from("participants")
-    .update({ won_at: null, prize: null, notified_at: null })
+    .update({ won_at: null, prize: null, notified_at: null, prize_id: null })
     .eq("id", id);
   if (error) throw error;
 }
@@ -311,14 +311,14 @@ export async function deleteAllParticipants(): Promise<number> {
   return count ?? 0;
 }
 
-/** Clears every winner mark, prize and notification — everyone back in the pool. */
+/** Clears every winner mark, prize (text and catalog id) and notification — everyone back in the pool. */
 export async function resetWinners(): Promise<void> {
   if (isMockDb()) return (await loadMockStore()).mockResetWinners();
 
   const supabase = getSupabaseClient(true);
   const { error } = await supabase
     .from("participants")
-    .update({ won_at: null, prize: null, notified_at: null })
+    .update({ won_at: null, prize: null, notified_at: null, prize_id: null })
     .not("won_at", "is", null);
   if (error) throw error;
 }

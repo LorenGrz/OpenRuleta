@@ -26,10 +26,12 @@ import { HeaderMenu } from "@/components/HeaderMenu";
 import { ImportCsvModal } from "@/components/ImportCsvModal";
 import { EmailPreviewModal } from "@/components/EmailPreviewModal";
 import { ParticipantsPanel } from "@/components/ParticipantsPanel";
+import { PrizeCatalogModal } from "@/components/PrizeCatalogModal";
 import { QrOverlay } from "@/components/QrOverlay";
 import { SponsorCarousel } from "@/components/SponsorCarousel";
 import { WinnerModal } from "@/components/WinnerModal";
 import { WinnersModal } from "@/components/WinnersModal";
+import { usePrizeCatalog } from "@/components/usePrizeCatalog";
 import { useSoundPreference } from "@/components/useSoundPreference";
 import { downloadCsv, toCsv } from "@/lib/csv";
 import { useWinnerNotification } from "@/lib/useWinnerNotification";
@@ -110,6 +112,9 @@ export function RuletaClient({ skipIds, setSkipIds }: Props) {
   const [showQr, setShowQr] = useState(false);
   const [showWinners, setShowWinners] = useState(false);
   const [showImport, setShowImport] = useState(false);
+  const [showPrizeCatalog, setShowPrizeCatalog] = useState(false);
+  // Prize catalog (database). Empty by default: the draw below is unchanged.
+  const prizeCatalog = usePrizeCatalog();
   const [soundOn, toggleSound] = useSoundPreference();
   const [lastUpdated, setLastUpdated] = useState<Date | null>(null);
   const [loadError, setLoadError] = useState<string | null>(null);
@@ -249,7 +254,11 @@ export function RuletaClient({ skipIds, setSkipIds }: Props) {
     spinRef.current = spin;
   });
   const overlayOpen =
-    showQr || showWinners || showImport || notification.state.status !== "idle";
+    showQr ||
+    showWinners ||
+    showImport ||
+    showPrizeCatalog ||
+    notification.state.status !== "idle";
   useEffect(() => {
     if (overlayOpen) return;
     const onKey = (e: KeyboardEvent) => {
@@ -384,6 +393,13 @@ export function RuletaClient({ skipIds, setSkipIds }: Props) {
     setShowImport(true);
   }
 
+  function openPrizeCatalog() {
+    if (spinning || modalWinner || busy) return;
+    setShowPrizeCatalog(true);
+    // `remaining` moves with every confirmed / undone winner: refresh on open.
+    prizeCatalog.reload().catch(() => undefined);
+  }
+
   // Resolves with the server summary; rejects when the import fails so the
   // modal can show the error and keep its preview. `busy` pauses the polling.
   async function runImport(rows: ParticipantInput[]) {
@@ -462,6 +478,8 @@ export function RuletaClient({ skipIds, setSkipIds }: Props) {
             }
             onImportCsv={openImport}
             importDisabled={spinning || modalWinner !== null || busy}
+            onPrizeCatalog={openPrizeCatalog}
+            prizeCatalogDisabled={spinning || modalWinner !== null || busy}
             onDeleteAll={deleteAllParticipants}
             deletingAll={deletingAll}
             soundOn={soundOn}
@@ -597,6 +615,13 @@ export function RuletaClient({ skipIds, setSkipIds }: Props) {
         <ImportCsvModal
           onClose={() => setShowImport(false)}
           onImport={runImport}
+        />
+      )}
+
+      {showPrizeCatalog && (
+        <PrizeCatalogModal
+          catalog={prizeCatalog}
+          onClose={() => setShowPrizeCatalog(false)}
         />
       )}
 

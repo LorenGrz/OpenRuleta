@@ -12,6 +12,7 @@ import {
 import { siteConfig } from "@openruleta/config";
 
 const m = siteConfig.ruleta.messages;
+const catalogMessages = siteConfig.ruleta.prizeCatalog.messages;
 
 type RaffleItems = {
   /** Raffle-only menu items (default). */
@@ -22,6 +23,10 @@ type RaffleItems = {
   onImportCsv: () => void;
   /** Importing is blocked during a spin, with a winner modal open, or while busy. */
   importDisabled: boolean;
+  /** Opens the prize catalog ("Prizes"). */
+  onPrizeCatalog: () => void;
+  /** Blocked under the same conditions as importing. */
+  prizeCatalogDisabled: boolean;
   onDeleteAll: () => void;
   deletingAll: boolean;
 };
@@ -196,6 +201,20 @@ export function HeaderMenu(props: Props) {
                 type="button"
                 role="menuitem"
                 tabIndex={-1}
+                disabled={raffle.prizeCatalogDisabled}
+                onClick={() => runAndClose(raffle.onPrizeCatalog)}
+                className={itemClass}
+              >
+                {catalogMessages.menuItem}
+              </button>
+
+              <button
+                ref={(el) => {
+                  itemRefs.current[4] = el;
+                }}
+                type="button"
+                role="menuitem"
+                tabIndex={-1}
                 disabled={raffle.deletingAll}
                 onClick={() => runAndClose(raffle.onDeleteAll)}
                 className={`${itemClass} text-error hover:bg-error/15`}
@@ -207,7 +226,7 @@ export function HeaderMenu(props: Props) {
 
           <button
             ref={(el) => {
-              itemRefs.current[4] = el;
+              itemRefs.current[5] = el;
             }}
             type="button"
             role="menuitem"

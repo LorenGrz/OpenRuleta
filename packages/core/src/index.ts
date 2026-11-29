@@ -22,3 +22,15 @@ export {
   ParticipantNotFoundError,
   NotAWinnerError,
 } from "./participants.ts";
+export {
+  listPrizes,
+  createPrize,
+  updatePrize,
+  deletePrize,
+  assignPrizeBatch,
+  PrizeNotFoundError,
+  PrizeOutOfStockError,
+  AlreadyWonError,
+  PrizeHasWinnersError,
+  PrizeQuantityTooLowError,
+} from "./prize-catalog.ts";

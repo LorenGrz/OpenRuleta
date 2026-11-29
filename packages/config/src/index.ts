@@ -166,6 +166,94 @@ export type PrizeWheelConfig = {
   };
 };
 
+/** Example prize loaded by `pnpm mock:seed` into the mock store only (never Supabase). */
+export type PrizeCatalogSeed = {
+  name: string;
+  sponsor: string | null;
+  /** Units to give out, at least 1. */
+  quantity: number;
+  /** Path under apps/ruleta/public, or null. */
+  logoUrl: string | null;
+};
+
+/**
+ * Raffle prize catalog: prizes with quantities, stored in the database
+ * (`public.prizes`) and edited from the wheel's "Prizes" menu item. Limits
+ * (80-character names and sponsors, quantity 1-10,000, logo path under
+ * `public/`) live in apps/ruleta/src/lib/prizeCatalog.ts. Not the stand
+ * prize wheel ({@link PrizeWheelConfig}).
+ */
+export type PrizeCatalogConfig = {
+  /** Fictitious prizes for `pnpm mock:seed`; a fresh store starts empty. */
+  exampleSeed: PrizeCatalogSeed[];
+  messages: {
+    /** Header menu item that opens the catalog. */
+    menuItem: string;
+    heading: string;
+    hint: string;
+    /** Shown when the catalog has no prizes. */
+    empty: string;
+    /** Units left out of the total. Placeholders: {remaining}, {quantity}. */
+    remaining: string;
+    /** Shown instead of `remaining` when nothing is left. Placeholder: {quantity}. */
+    soldOut: string;
+    nameLabel: string;
+    namePlaceholder: string;
+    sponsorLabel: string;
+    sponsorPlaceholder: string;
+    quantityLabel: string;
+    logoLabel: string;
+    logoPlaceholder: string;
+    logoHint: string;
+    /** Opens the empty form. */
+    addPrize: string;
+    addHeading: string;
+    /** Placeholder: {name}. */
+    editHeading: string;
+    edit: string;
+    delete: string;
+    deleting: string;
+    /** Accessible name of a row action. Placeholders: {action}, {name}. */
+    rowActionAriaLabel: string;
+    create: string;
+    save: string;
+    saving: string;
+    cancel: string;
+    close: string;
+    /** confirm() before deleting. Placeholder: {name}. */
+    confirmDelete: string;
+    /** Client-side validation. */
+    errorNameRequired: string;
+    /** Placeholder: {max}. */
+    errorNameTooLong: string;
+    /** Placeholder: {max}. */
+    errorSponsorTooLong: string;
+    /** Placeholder: {max}. */
+    errorQuantityInvalid: string;
+    /** Placeholder: {n} (units already given out). */
+    errorQuantityBelowDelivered: string;
+    /** Placeholder: {max}. */
+    errorLogoInvalid: string;
+    /** Client transport errors. */
+    loadFailed: string;
+    saveFailed: string;
+    deleteFailed: string;
+    /** Route-handler error bodies (/api/prizes, /api/winners/batch). */
+    routeInvalidBody: string;
+    routeInvalidId: string;
+    routeNotFound: string;
+    routeHasWinners: string;
+    routeQuantityBelowDelivered: string;
+    routeListFailed: string;
+    routeSaveFailed: string;
+    routeDeleteFailed: string;
+    routeParticipantNotFound: string;
+    routeOutOfStock: string;
+    routeAlreadyWon: string;
+    routeAssignFailed: string;
+  };
+};
+
 export type SiteConfig = {
   /** Product / event name. */
   name: string;
@@ -253,6 +341,8 @@ export type SiteConfig = {
     drawModes: DrawModesConfig;
     /** Stand prize wheel (the "Wheel" app mode) — see {@link PrizeWheelConfig}. */
     prizeWheel: PrizeWheelConfig;
+    /** Raffle prize catalog with quantities — see {@link PrizeCatalogConfig}. */
+    prizeCatalog: PrizeCatalogConfig;
     csv: {
       filenamePrefix: string;
       headers: [string, string, string, string, string];
@@ -565,6 +655,80 @@ export const siteConfig = defineSiteConfig({
         errorNoWeight: "At least one prize needs a weight above 0.",
         noWinnablePrize:
           "No prize can win: give at least one prize a weight above 0.",
+      },
+    },
+    prizeCatalog: {
+      // Fictitious, for the mock store only. Logos are the template placeholders.
+      exampleSeed: [
+        {
+          name: "Mug",
+          sponsor: "Placeholder Co",
+          quantity: 6,
+          logoUrl: "/logos/placeholder-a.svg",
+        },
+        { name: "Sticker kit", sponsor: null, quantity: 10, logoUrl: null },
+        {
+          name: "Tech book",
+          sponsor: "Example Labs",
+          quantity: 3,
+          logoUrl: "/logos/placeholder-b.svg",
+        },
+      ],
+      messages: {
+        menuItem: "Prizes",
+        heading: "Prizes",
+        hint: "Each prize is given out as many times as its quantity. Without prizes, the draw works as usual with a free-text prize.",
+        empty: "No prizes yet. Add the first one to draw by prize.",
+        remaining: "{remaining} of {quantity} left",
+        soldOut: "All {quantity} given out",
+        nameLabel: "Prize",
+        namePlaceholder: "e.g. Mug",
+        sponsorLabel: "Sponsor (optional)",
+        sponsorPlaceholder: "e.g. Placeholder Co",
+        quantityLabel: "Quantity",
+        logoLabel: "Logo (optional)",
+        logoPlaceholder: "/logos/sponsor.svg",
+        logoHint: "Path of a file in the wheel app's public/ folder.",
+        addPrize: "Add prize",
+        addHeading: "New prize",
+        editHeading: "Edit {name}",
+        edit: "Edit",
+        delete: "Delete",
+        deleting: "Deleting…",
+        rowActionAriaLabel: "{action}: {name}",
+        create: "Add prize",
+        save: "Save changes",
+        saving: "Saving…",
+        cancel: "Cancel",
+        close: "Close",
+        confirmDelete: "Delete the prize {name}?",
+        errorNameRequired: "Name is required.",
+        errorNameTooLong: "Name must be {max} characters or fewer.",
+        errorSponsorTooLong: "Sponsor must be {max} characters or fewer.",
+        errorQuantityInvalid:
+          "Quantity must be a whole number from 1 to {max}.",
+        errorQuantityBelowDelivered:
+          "{n} already given out: the quantity cannot be lower.",
+        errorLogoInvalid:
+          "Use a path that starts with /, up to {max} characters, with no spaces.",
+        loadFailed: "Could not load the prizes.",
+        saveFailed: "Could not save the prize. Try again.",
+        deleteFailed: "Could not delete the prize. Try again.",
+        routeInvalidBody: "Invalid prize data.",
+        routeInvalidId: "Invalid id.",
+        routeNotFound: "Prize not found.",
+        routeHasWinners:
+          "This prize already has winners. Undo them before deleting it.",
+        routeQuantityBelowDelivered:
+          "The quantity cannot be lower than the units already given out.",
+        routeListFailed: "Could not read the prizes.",
+        routeSaveFailed: "Could not save the prize.",
+        routeDeleteFailed: "Could not delete the prize.",
+        routeParticipantNotFound: "A participant in the draw no longer exists.",
+        routeOutOfStock:
+          "Not enough units of this prize left. Draw again with what remains.",
+        routeAlreadyWon: "Someone in the draw has already won. Draw again.",
+        routeAssignFailed: "Could not confirm the winners.",
       },
     },
     csv: {

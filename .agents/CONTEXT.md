@@ -32,6 +32,17 @@ See AGENTS.md for detected commands.
   (ADR 0002); it reaches the operator's browser via the local API and is only
   rendered in the CSV exports. The wheel app binds `127.0.0.1`.
 - Skipped participants (`skipIds`) live in `RuletaApp` so they survive a mode switch.
+- Raffle prize catalog (ADR 0004): table `prizes` + `participants.prize_id`
+  (the `prize` text stays as a name snapshot), `remaining` computed from the
+  winners. Core: `listPrizes`/`createPrize`/`updatePrize`/`deletePrize`/
+  `assignPrizeBatch` (`prize-catalog.ts`, codes in `prize-errors.ts`; the mock
+  store mirrors the SQL function `assign_prize_batch` and the `prizes` guard
+  trigger). Ruleta: `/api/prizes`, `POST /api/winners/batch`, rules in
+  `lib/prizeCatalog.ts`, `usePrizeCatalog` held by `RuletaClient`,
+  `PrizeCatalogModal` from the "Prizes" menu item. Strings under
+  `siteConfig.ruleta.prizeCatalog`. The draw bar and the one-winner flow do not
+  use the catalog yet; the mock store starts with it empty (`pnpm mock:seed`
+  loads the example prizes).
 - Draw modes receive `DrawEntry[]` (`{ id, name }`); `Wheel` takes optional
   `fills`, `fullLabels` and `maxWidthClassName`.
 

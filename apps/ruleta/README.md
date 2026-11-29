@@ -23,6 +23,12 @@ from the **same Supabase project** and draws winners.
   stays out across reloads and machines. **Reset draw** clears every `won_at`
   and `prize`.
 - **View winners** modal: full list, CSV export, edit prize, undo.
+- **Prizes** (header menu): a catalog of prizes with quantities, stored in the
+  database (`public.prizes`). Add, edit (name, sponsor, quantity, logo path)
+  and delete, with "X / Y" units left per prize. A prize with winners cannot be
+  deleted, nor its quantity lowered below the units given out. With no prizes
+  the draw works as before. See
+  [ADR 0004](../../docs/decisions/0004-prize-catalog-batch-draw.md).
 - **Notify by email (simulated)**: after confirming, or per winner in the
   winners list. Shows a preview (To / From / Subject / Body) and stamps
   `notified_at` ("Notified" badge). Nothing is actually sent — `MockEmailSender`
@@ -48,6 +54,11 @@ from the **same Supabase project** and draws winners.
 | `DELETE` | `/api/winners { id }`             | Undo a winner                                                       |
 | `POST`   | `/api/winners/reset`              | Clear every `won_at` and `prize`                                    |
 | `POST`   | `/api/winners/notify { id }`      | Simulated winner email + `notified_at` (contract in the route file) |
+| `GET`    | `/api/prizes`                     | Prize catalog with `remaining` per prize                            |
+| `POST`   | `/api/prizes { name, sponsor?, quantity, logoUrl? }` | Add a prize                                       |
+| `PATCH`  | `/api/prizes { id, ...fields }`   | Edit a prize (409 if quantity < units given out)                    |
+| `DELETE` | `/api/prizes { id }`              | Delete a prize (409 if it has winners)                              |
+| `POST`   | `/api/winners/batch { prizeId, participantIds }` | Confirm N winners of one prize, all or nothing (contract in the route file) |
 
 ## Env (`.env.local` in this directory)
 

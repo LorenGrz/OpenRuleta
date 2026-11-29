@@ -247,6 +247,8 @@ export function RuletaClient({ skipIds, setSkipIds }: Props) {
     !awaitingConfirm &&
     !busy &&
     (batchSetup.prize === null || batchSetup.count !== null);
+  const noParticipants = participants.length === 0;
+  const poolEmpty = activePool.length === 0 && !noParticipants;
   // The frozen pool and winner stay on stage until the winner is confirmed or skipped.
   const drawInFlight = draw !== null && (spinning || awaitingConfirm);
   // While a draw is in flight, keep rendering the mode it was spun with
@@ -583,13 +585,12 @@ export function RuletaClient({ skipIds, setSkipIds }: Props) {
           <div className="flex min-h-0 flex-1 flex-col items-center justify-center gap-3 px-4 py-4 lg:gap-6 lg:px-8 lg:py-6">
             <EditableTitle />
 
-            {/* The wheel caps at its compact size so title + wheel + Spin sit
-                centred as one block, and shrinks on short screens; the other
-                modes fill the stage. */}
+            {/* The wheel caps at 820px (and shrinks on short screens via
+                its size container); the other modes fill the stage. */}
             <div
               className={`flex min-h-0 w-full flex-1 items-center justify-center ${
                 renderedDrawMode === "wheel"
-                  ? "max-h-[460px] [container-type:size]"
+                  ? "max-h-[820px] [container-type:size]"
                   : ""
               }`}
             >
@@ -604,97 +605,114 @@ export function RuletaClient({ skipIds, setSkipIds }: Props) {
               />
             </div>
 
-            <div className="flex flex-none flex-col items-center gap-2 lg:gap-3">
-              {prizeCatalog.prizes.length > 0 && (
-                <fieldset
-                  disabled={spinning || awaitingConfirm || busy}
-                  className="flex flex-wrap items-end justify-center gap-2 disabled:opacity-50"
-                >
-                  <label className="flex flex-col gap-1 text-left">
-                    <span className="text-xs font-medium text-white/60">
-                      {bm.prizeLabel}
-                    </span>
-                    <select
-                      value={batchSetup.selectValue}
-                      onChange={(e) => batchSetup.selectPrize(e.target.value)}
-                      className={`h-9 max-w-[min(22rem,80vw)] rounded-lg border border-white/15 bg-panel-sunken px-3 text-sm text-white outline-none transition focus:border-primary ${FOCUS_RING}`}
+            {/* One control bar across the stage, in the order the operator
+                uses it: prize + count → Spin → winners → reset. On a wide
+                enough bar it is a three-column grid with Spin in the centre
+                column, so Spin stays centred on the stage; the prize select
+                shrinks (and truncates) before prize + count would split. The
+                winners / reset group sits right of Spin only on a very wide
+                bar, otherwise on its own centred row. A narrow bar wraps.
+                The messages share one line below it. */}
+            <div className="flex w-full flex-none flex-col items-center gap-2 lg:gap-3">
+              <div className="@container w-full">
+                <div className="flex w-full flex-wrap items-end justify-center gap-3 @min-[51rem]:grid @min-[51rem]:grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)]">
+                  {prizeCatalog.prizes.length > 0 && (
+                    <fieldset
+                      disabled={spinning || awaitingConfirm || busy}
+                      className="flex min-w-0 flex-nowrap items-end justify-center gap-2 disabled:opacity-50 @min-[51rem]:col-start-1 @min-[51rem]:justify-end"
                     >
-                      {prizeCatalog.prizes.map((p) => (
-                        <option
-                          key={p.id}
-                          value={p.id}
-                          disabled={p.remaining <= 0}
+                      <label className="flex min-w-0 flex-col gap-1 text-left">
+                        <span className="text-sm font-medium text-white/60">
+                          {bm.prizeLabel}
+                        </span>
+                        <select
+                          value={batchSetup.selectValue}
+                          onChange={(e) =>
+                            batchSetup.selectPrize(e.target.value)
+                          }
+                          className={`h-11 min-w-[8rem] max-w-[min(28rem,100%)] truncate rounded-lg border border-white/15 bg-panel-sunken px-3 text-base text-white outline-none transition focus:border-primary @min-[72rem]:min-w-[16rem] ${FOCUS_RING}`}
                         >
-                          {p.remaining > 0
-                            ? fill(bm.prizeOption, {
-                                name: p.name,
-                                left: String(p.remaining),
-                              })
-                            : fill(bm.soldOutOption, { name: p.name })}
-                        </option>
-                      ))}
-                      <option value={FREE_DRAW}>{bm.freeOption}</option>
-                    </select>
-                  </label>
-                  {batchSetup.prize && (
-                    <div className="flex flex-col gap-1 text-left">
-                      <label
-                        htmlFor={countInputId}
-                        className="text-xs font-medium text-white/60"
-                      >
-                        {bm.countLabel}
+                          {prizeCatalog.prizes.map((p) => (
+                            <option
+                              key={p.id}
+                              value={p.id}
+                              disabled={p.remaining <= 0}
+                            >
+                              {p.remaining > 0
+                                ? fill(bm.prizeOption, {
+                                    name: p.name,
+                                    left: String(p.remaining),
+                                  })
+                                : fill(bm.soldOutOption, { name: p.name })}
+                            </option>
+                          ))}
+                          <option value={FREE_DRAW}>{bm.freeOption}</option>
+                        </select>
                       </label>
-                      <NumberStepper
-                        id={countInputId}
-                        value={batchSetup.countValue}
-                        onChange={batchSetup.setCountValue}
-                        onBlur={batchSetup.normalizeCount}
-                        min={1}
-                        max={batchSetup.max}
-                        label={bm.countLabel}
-                        invalid={batchSetup.count === null}
-                      />
-                    </div>
-                  )}
-                </fieldset>
-              )}
-
-              <button
-                onClick={spin}
-                disabled={!canSpin}
-                className="rounded-pill bg-primary px-10 py-4 sm:px-14 text-sm font-semibold uppercase tracking-wider text-white shadow-lg transition hover:scale-105 hover:bg-primary-hover active:scale-95 disabled:cursor-not-allowed disabled:opacity-40 disabled:hover:scale-100"
-              >
-                {spinning ? m.spinning : m.spin}
-              </button>
-
-              {(winners.length > 0 || skipIds.size > 0) && (
-                <div className="flex flex-wrap items-center justify-center gap-x-4 gap-y-2">
-                  {winners.length > 0 && (
-                    <button
-                      onClick={() => setShowWinners(true)}
-                      className={buttonClass("secondary")}
-                    >
-                      {fill(m.viewWinners, { n: String(winners.length) })}
-                    </button>
+                      {batchSetup.prize && (
+                        <div className="flex flex-none flex-col gap-1 text-left">
+                          <label
+                            htmlFor={countInputId}
+                            className="whitespace-nowrap text-sm font-medium text-white/60"
+                          >
+                            {bm.countLabel}
+                          </label>
+                          <NumberStepper
+                            id={countInputId}
+                            value={batchSetup.countValue}
+                            onChange={batchSetup.setCountValue}
+                            onBlur={batchSetup.normalizeCount}
+                            min={1}
+                            max={batchSetup.max}
+                            label={bm.countLabel}
+                            invalid={batchSetup.count === null}
+                            size="lg"
+                          />
+                        </div>
+                      )}
+                    </fieldset>
                   )}
 
                   <button
-                    onClick={resetRound}
-                    disabled={busy}
-                    className={buttonClass("ghost")}
+                    onClick={spin}
+                    disabled={!canSpin}
+                    className="flex-none whitespace-nowrap rounded-pill bg-primary px-16 py-5 text-base font-semibold uppercase tracking-wider text-white shadow-lg transition hover:scale-105 hover:bg-primary-hover active:scale-95 disabled:cursor-not-allowed disabled:opacity-40 disabled:hover:scale-100 @min-[51rem]:col-start-2"
                   >
-                    {m.resetDraw}
+                    {spinning ? m.spinning : m.spin}
                   </button>
+
+                  {(winners.length > 0 || skipIds.size > 0) && (
+                    <div className="flex flex-wrap items-end justify-center gap-3 @min-[51rem]:col-span-3 @min-[90rem]:col-span-1 @min-[90rem]:col-start-3 @min-[90rem]:flex-nowrap @min-[90rem]:justify-start">
+                      {winners.length > 0 && (
+                        <button
+                          onClick={() => setShowWinners(true)}
+                          className={`whitespace-nowrap ${buttonClass("secondary", "lg")}`}
+                        >
+                          {fill(m.viewWinners, { n: String(winners.length) })}
+                        </button>
+                      )}
+
+                      <button
+                        onClick={resetRound}
+                        disabled={busy}
+                        className={`whitespace-nowrap ${buttonClass("ghost", "lg")}`}
+                      >
+                        {m.resetDraw}
+                      </button>
+                    </div>
+                  )}
+                </div>
+              </div>
+
+              {(poolEmpty || noParticipants || loadError) && (
+                <div className="flex flex-wrap justify-center gap-x-3 gap-y-1 text-sm">
+                  {poolEmpty && <p className="text-white/50">{m.poolEmpty}</p>}
+                  {noParticipants && (
+                    <p className="text-white/50">{m.noParticipants}</p>
+                  )}
+                  {loadError && <p className="text-error">{loadError}</p>}
                 </div>
               )}
-
-              {activePool.length === 0 && participants.length > 0 && (
-                <p className="text-sm text-white/50">{m.poolEmpty}</p>
-              )}
-              {participants.length === 0 && (
-                <p className="text-sm text-white/50">{m.noParticipants}</p>
-              )}
-              {loadError && <p className="text-sm text-error">{loadError}</p>}
             </div>
           </div>
 

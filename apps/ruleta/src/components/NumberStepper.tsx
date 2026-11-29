@@ -2,12 +2,18 @@
 
 import { siteConfig } from "@openruleta/config";
 
-import { ICON_BUTTON } from "@/components/buttons";
+import { ICON_BUTTON, ICON_BUTTON_LG } from "@/components/buttons";
 import { FOCUS_RING } from "@/components/focusRing";
 import { fill } from "@/lib/fill";
 import { canStep, stepValue } from "@/lib/stepper";
 
 const m = siteConfig.ruleta.messages;
+
+// Class names written out in full so Tailwind finds them.
+const SIZES = {
+  md: { input: "h-9 w-14 text-sm", button: ICON_BUTTON },
+  lg: { input: "h-11 w-16 text-base", button: ICON_BUTTON_LG },
+} as const;
 
 type Props = {
   id?: string;
@@ -22,6 +28,8 @@ type Props = {
   invalid?: boolean;
   describedBy?: string;
   disabled?: boolean;
+  /** `lg` for the stage's draw bar; dialogs keep `md`. */
+  size?: keyof typeof SIZES;
 };
 
 /**
@@ -40,7 +48,9 @@ export function NumberStepper({
   invalid = false,
   describedBy,
   disabled = false,
+  size = "md",
 }: Props) {
+  const sizes = SIZES[size];
   const step = (delta: number) => onChange(stepValue(value, delta, min, max));
   return (
     <div className="flex items-center gap-1.5">
@@ -50,7 +60,7 @@ export function NumberStepper({
         disabled={disabled || !canStep(value, -1, min, max)}
         aria-label={fill(m.stepperDecrease, { label })}
         aria-controls={id}
-        className={ICON_BUTTON}
+        className={sizes.button}
       >
         <span aria-hidden>−</span>
       </button>
@@ -65,7 +75,7 @@ export function NumberStepper({
         disabled={disabled}
         aria-invalid={invalid}
         aria-describedby={describedBy}
-        className={`h-9 w-14 rounded-lg border border-white/15 bg-white/5 px-2 text-center text-sm tabular-nums text-white outline-none transition focus:border-primary aria-[invalid=true]:border-error disabled:opacity-40 ${FOCUS_RING}`}
+        className={`${sizes.input} rounded-lg border border-white/15 bg-white/5 px-2 text-center tabular-nums text-white outline-none transition focus:border-primary aria-[invalid=true]:border-error disabled:opacity-40 ${FOCUS_RING}`}
       />
       <button
         type="button"
@@ -73,7 +83,7 @@ export function NumberStepper({
         disabled={disabled || !canStep(value, 1, min, max)}
         aria-label={fill(m.stepperIncrease, { label })}
         aria-controls={id}
-        className={ICON_BUTTON}
+        className={sizes.button}
       >
         <span aria-hidden>+</span>
       </button>

@@ -76,16 +76,23 @@ See AGENTS.md for detected commands.
   JSON-only write routes). Catalog length limits and `cleanOptional` live once
   in core `prize-rules.ts`.
 - One button family: `buttonClass(variant, size)` in `components/buttons.ts`
-  (primary, secondary, ghost, danger; sm, md, lg) plus `ICON_BUTTON` and
-  `ICON_BUTTON_DANGER` (destructive icon buttons); only the
+  (primary, secondary, ghost, danger; sm, md, lg) plus `ICON_BUTTON`,
+  `ICON_BUTTON_LG` and `ICON_BUTTON_DANGER` (destructive icon buttons); only the
   big "Spin" pills keep their own style. Number inputs use `NumberStepper`
-  (text input, numeric keyboard, − / +, no native spinner; rules in
-  `lib/stepper.ts`). Every dialog uses `components/modal.ts` (`MODAL_BACKDROP`,
+  (text input, numeric keyboard, − / +, no native spinner, `size` md or lg;
+  rules in `lib/stepper.ts`). Every dialog uses `components/modal.ts` (`MODAL_BACKDROP`,
   or `MODAL_OVERLAY` plus its own z-index, `MODAL_PANEL`, `MODAL_TITLE`) over the theme tokens `panel`,
   `panel-sunken` and `heading`.
 - Logo picker: `LogoPicker` in the catalog form lists `public/logos/` through
   the read-only `GET /api/logos` (`lib/logos.ts` keeps plain image names, `lib/logosDir.ts` reads the folder,
   sorted); `logoUrl` stays the saved path.
+- Raffle stage (`RuletaClient`): title, then the draw mode filling the free
+  height (the wheel caps at 820px and shrinks with `100cqmin`), then one
+  control bar across the stage (prize + count, Spin, winners, reset) with the
+  messages on one line below. The bar is a container: from 51rem a
+  three-column grid keeps Spin centred (the select shrinks and truncates, prize
+  and count never split), winners / reset join the row from 90rem and get
+  their own centred row below that; narrower bars wrap.
 - Draw modes receive `DrawEntry[]` (`{ id, name }`); `Wheel` takes optional
   `fills`, `fullLabels` and `maxWidthClassName`.
 

@@ -134,7 +134,8 @@ type-checked. What lives here:
 
 Tailwind v4 `@theme` block. Change the `--color-*` variables (`--color-primary`,
 `--color-primary-deep`, `--color-ink`, `--color-surface`, `--color-tint`,
-`--color-input-border`, `--color-error`, and the wheel's dialog colours
+`--color-input-border`, `--color-error`, `--color-logo-tile` (the sponsor /
+collaborator logo cards, white by default), and the wheel's dialog colours
 `--color-panel`, `--color-panel-sunken`, `--color-heading`) — they generate the
 `bg-primary`, `text-ink`, `bg-panel`, … utilities used across both apps. The
 wheel's modal shell (`MODAL_BACKDROP`, `MODAL_PANEL`, `MODAL_TITLE`) lives in

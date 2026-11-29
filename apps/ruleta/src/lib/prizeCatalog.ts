@@ -101,10 +101,14 @@ function asRecord(body: unknown): Record<string, unknown> | null {
     : null;
 }
 
+/**
+ * A UUID, trimmed and lowercased: Postgres prints uuids in lowercase and the
+ * mock store compares ids as strings, so both backends match the same id.
+ */
 function readUuid(value: unknown): string | null {
-  return typeof value === "string" && isUuid(value.trim())
-    ? value.trim()
-    : null;
+  if (typeof value !== "string") return null;
+  const id = value.trim().toLowerCase();
+  return isUuid(id) ? id : null;
 }
 
 // ── Server: request bodies ─────────────────────────────────────────────────
@@ -201,9 +205,8 @@ export function parseBatchBody(
   for (const value of raw as unknown[]) {
     const id = readUuid(value);
     if (!id) return { ok: false, reason: "invalidId" };
-    const key = id.toLowerCase();
-    if (seen.has(key)) return { ok: false, reason: "invalidBody" };
-    seen.add(key);
+    if (seen.has(id)) return { ok: false, reason: "invalidBody" };
+    seen.add(id);
     participantIds.push(id);
   }
   return { ok: true, prizeId, participantIds };

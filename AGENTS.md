@@ -195,7 +195,9 @@ retry those rows count as `duplicates` (retrying is safe, nothing is overwritten
 ### Prize catalog API
 
 All on the ruleta (service role), JSON bodies, every body revalidated
-server-side with the rules of `apps/ruleta/src/lib/prizeCatalog.ts`. Errors are
+server-side with the rules of `apps/ruleta/src/lib/prizeCatalog.ts` (ids
+are trimmed and lowercased, so Postgres and the mock store match the same
+UUID). Errors are
 `{ error, code }`: `code` is machine-readable, `error` the user-facing text
 from `ruleta.prizeCatalog.messages` (`route*`), except 415, which reuses
 `ruleta.messages.importUnsupportedType`. Every route answers 500 `failed` on an

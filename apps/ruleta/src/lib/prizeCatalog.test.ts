@@ -193,6 +193,10 @@ test("parsePrizeId: returns a UUID id or null", () => {
   assert.equal(parsePrizeId(null), null);
 });
 
+test("parsePrizeId: lowercases and trims the id", () => {
+  assert.equal(parsePrizeId({ id: ` ${ID.toUpperCase()} ` }), ID);
+});
+
 // ── parseBatchBody (POST /api/winners/batch) ──────────────────────────────
 
 test("parseBatchBody: accepts a prize id and distinct participant ids", () => {
@@ -201,6 +205,22 @@ test("parseBatchBody: accepts a prize id and distinct participant ids", () => {
     prizeId: ID,
     participantIds: [ID2],
   });
+});
+
+test("parseBatchBody: lowercases every id, so the SQL and the mock store see the same ones", () => {
+  assert.deepEqual(
+    parseBatchBody({
+      prizeId: ID.toUpperCase(),
+      participantIds: [ID2.toUpperCase()],
+    }),
+    { ok: true, prizeId: ID, participantIds: [ID2] },
+  );
+});
+
+test("parsePrizePatch: lowercases the id", () => {
+  const parsed = parsePrizePatch({ id: ID.toUpperCase(), quantity: 2 });
+  assert.ok(parsed.ok);
+  assert.equal(parsed.id, ID);
 });
 
 test("parseBatchBody: rejects missing, empty, repeated or malformed ids", () => {

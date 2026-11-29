@@ -11,6 +11,7 @@
  *   - PrizeOutOfStockError       the batch is larger than `remaining`
  *   - PrizeHasWinnersError       deleting a prize that has winners
  *   - PrizeQuantityTooLowError   quantity below the units already given out
+ *   - InvalidParticipantIdsError a batch id list is empty or repeats an id
  *
  * The Supabase branch goes through the small {@link PrizeDb} surface (faked
  * in prize-catalog-db.test.ts, like `BatchDb` in batch.ts).
@@ -22,6 +23,7 @@ import { ParticipantNotFoundError } from "./participants.ts";
 import {
   AlreadyWonError,
   dbErrorCode,
+  InvalidParticipantIdsError,
   PRIZE_DB_ERROR,
   PrizeHasWinnersError,
   PrizeNotFoundError,
@@ -43,6 +45,7 @@ import {
 
 export {
   AlreadyWonError,
+  InvalidParticipantIdsError,
   PrizeHasWinnersError,
   PrizeNotFoundError,
   PrizeOutOfStockError,
@@ -69,6 +72,8 @@ function mapPrizeError(err: unknown): unknown {
       return new PrizeHasWinnersError();
     case PRIZE_DB_ERROR.quantityBelowDelivered:
       return new PrizeQuantityTooLowError();
+    case PRIZE_DB_ERROR.invalidIds:
+      return new InvalidParticipantIdsError();
     default:
       return err;
   }
@@ -342,7 +347,7 @@ export async function deletePrize(id: string): Promise<void> {
  * Returns the winners in `participantIds` order.
  *
  * @throws PrizeNotFoundError, ParticipantNotFoundError, AlreadyWonError,
- *   PrizeOutOfStockError — and nothing is written.
+ *   PrizeOutOfStockError, InvalidParticipantIdsError — and nothing is written.
  */
 export async function assignPrizeBatch(
   prizeId: string,

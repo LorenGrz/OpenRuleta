@@ -19,6 +19,7 @@ process.env.OPENRULETA_MOCK_DB_FILE = FILE;
 const {
   AlreadyWonError,
   assignPrizeBatch,
+  InvalidParticipantIdsError,
   createPrize,
   deletePrize,
   listPrizes,
@@ -301,8 +302,14 @@ test("assignPrizeBatch: an unknown prize throws PrizeNotFoundError", async () =>
 test("assignPrizeBatch: an empty or repeated id list is rejected", async () => {
   const prize = await createPrize({ name: "Mug", quantity: 5 });
   const [person] = await nonWinners(1);
-  await assert.rejects(assignPrizeBatch(prize.id, []));
-  await assert.rejects(assignPrizeBatch(prize.id, [person.id, person.id]));
+  await assert.rejects(
+    assignPrizeBatch(prize.id, []),
+    InvalidParticipantIdsError,
+  );
+  await assert.rejects(
+    assignPrizeBatch(prize.id, [person.id, person.id]),
+    InvalidParticipantIdsError,
+  );
   assert.equal((await getParticipant(person.id))?.wonAt, null);
 });
 

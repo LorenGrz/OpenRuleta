@@ -21,6 +21,7 @@ import {
 } from "./prize-catalog.ts";
 import {
   AlreadyWonError,
+  InvalidParticipantIdsError,
   PrizeHasWinnersError,
   PrizeNotFoundError,
   PrizeOutOfStockError,
@@ -252,6 +253,7 @@ test("assignPrizeBatchWith: maps each SQLSTATE of assign_prize_batch", async () 
     ["ORP02", PrizeOutOfStockError],
     ["ORP03", AlreadyWonError],
     ["ORP04", ParticipantNotFoundError],
+    ["22023", InvalidParticipantIdsError],
   ];
   for (const [code, ErrorClass] of cases) {
     const db = fakeDb({

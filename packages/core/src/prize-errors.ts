@@ -55,6 +55,14 @@ export class PrizeHasWinnersError extends Error {
   }
 }
 
+/** Thrown when a batch's participant id list is empty or repeats an id. */
+export class InvalidParticipantIdsError extends Error {
+  constructor() {
+    super("The participant id list is empty or repeats an id.");
+    this.name = "InvalidParticipantIdsError";
+  }
+}
+
 /** Thrown when an update would set quantity below the units already given out. */
 export class PrizeQuantityTooLowError extends Error {
   constructor() {

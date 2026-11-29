@@ -33,4 +33,5 @@ export {
   AlreadyWonError,
   PrizeHasWinnersError,
   PrizeQuantityTooLowError,
+  InvalidParticipantIdsError,
 } from "./prize-catalog.ts";

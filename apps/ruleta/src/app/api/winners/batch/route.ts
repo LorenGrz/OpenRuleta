@@ -4,6 +4,7 @@ import { siteConfig } from "@openruleta/config";
 import {
   AlreadyWonError,
   assignPrizeBatch,
+  InvalidParticipantIdsError,
   ParticipantNotFoundError,
   PrizeNotFoundError,
   PrizeOutOfStockError,
@@ -76,6 +77,11 @@ export async function POST(request: Request) {
     }
     if (err instanceof ParticipantNotFoundError) {
       return fail(404, m.routeParticipantNotFound, "participant_not_found");
+    }
+    // parseBatchBody already rejects these; kept so the SQL's 22023 never
+    // surfaces as a 500.
+    if (err instanceof InvalidParticipantIdsError) {
+      return fail(400, m.routeInvalidBody, "invalid_body");
     }
     if (err instanceof PrizeOutOfStockError) {
       return fail(409, m.routeOutOfStock, "out_of_stock");

@@ -610,8 +610,11 @@ export function RuletaClient({ skipIds, setSkipIds }: Props) {
                 enough bar it is a three-column grid with Spin in the centre
                 column, so Spin stays centred on the stage; the prize select
                 shrinks (and truncates) before prize + count would split. The
-                winners / reset group sits right of Spin only on a very wide
-                bar, otherwise on its own centred row. A narrow bar wraps.
+                winners / reset group sits in the right column, against Spin:
+                side by side when they fit, stacked otherwise. That column is
+                laid out (and its height reserved) before the buttons appear,
+                so the first winner or absentee never grows the bar and the
+                draw mode above keeps its size. A narrow bar wraps.
                 The messages share one line below it. */}
             <div className="flex w-full flex-none flex-col items-center gap-2 lg:gap-3">
               <div className="@container w-full">
@@ -681,26 +684,31 @@ export function RuletaClient({ skipIds, setSkipIds }: Props) {
                     {spinning ? m.spinning : m.spin}
                   </button>
 
-                  {(winners.length > 0 || skipIds.size > 0) && (
-                    <div className="flex flex-wrap items-end justify-center gap-3 @min-[51rem]:col-span-3 @min-[90rem]:col-span-1 @min-[90rem]:col-start-3 @min-[90rem]:flex-nowrap @min-[90rem]:justify-start">
-                      {winners.length > 0 && (
-                        <button
-                          onClick={() => setShowWinners(true)}
-                          className={`whitespace-nowrap ${buttonClass("secondary", "lg")}`}
-                        >
-                          {fill(m.viewWinners, { n: String(winners.length) })}
-                        </button>
-                      )}
+                  {/* Rendered even while empty from 51rem: min-h-20 is two
+                      stacked md buttons (2 x 36px + gap-2), so the row is as
+                      tall before the buttons appear as after. */}
+                  <div
+                    className={`${winners.length > 0 || skipIds.size > 0 ? "flex" : "hidden @min-[51rem]:flex"} min-w-0 flex-wrap items-end justify-center gap-3 @min-[51rem]:col-start-3 @min-[51rem]:min-h-20 @min-[51rem]:content-end @min-[51rem]:justify-start @min-[51rem]:gap-2`}
+                  >
+                    {winners.length > 0 && (
+                      <button
+                        onClick={() => setShowWinners(true)}
+                        className={`whitespace-nowrap ${buttonClass("secondary", "md")}`}
+                      >
+                        {fill(m.viewWinners, { n: String(winners.length) })}
+                      </button>
+                    )}
 
+                    {(winners.length > 0 || skipIds.size > 0) && (
                       <button
                         onClick={resetRound}
                         disabled={busy}
-                        className={`whitespace-nowrap ${buttonClass("ghost", "lg")}`}
+                        className={`whitespace-nowrap ${buttonClass("ghost", "md")}`}
                       >
                         {m.resetDraw}
                       </button>
-                    </div>
-                  )}
+                    )}
+                  </div>
                 </div>
               </div>
 

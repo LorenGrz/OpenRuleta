@@ -91,8 +91,9 @@ See AGENTS.md for detected commands.
   control bar across the stage (prize + count, Spin, winners, reset) with the
   messages on one line below. The bar is a container: from 51rem a
   three-column grid keeps Spin centred (the select shrinks and truncates, prize
-  and count never split), winners / reset join the row from 90rem and get
-  their own centred row below that; narrower bars wrap.
+  and count never split) and winners / reset (md buttons) sit in the right
+  column against Spin, side by side or stacked; that column keeps its height
+  (`min-h-20`) before they appear, so the bar never grows; narrower bars wrap.
 - Draw modes receive `DrawEntry[]` (`{ id, name }`); `Wheel` takes optional
   `fills`, `fullLabels` and `maxWidthClassName`.
 

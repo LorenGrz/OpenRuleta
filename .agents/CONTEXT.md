@@ -23,7 +23,7 @@ See AGENTS.md for detected commands.
 - CI (ADR 0003): `.github/workflows/ci.yml` runs `pnpm install --frozen-lockfile`,
   typecheck, lint, test and build on every PR and push to `master`. No
   `format:check`, no branch protection.
-- `pnpm dev` runs `scripts/dev.mjs`: one startup Supabase probe (`limit=0`); on failure both apps start with `OPENRULETA_MOCK_DB=1` and a console warning. `dev:form`/`dev:ruleta` skip the probe; no runtime/production fallback.
+- `pnpm dev` runs `scripts/dev.mjs`: one startup Supabase probe (`limit=0` on `participants` and `prizes`); on failure both apps start with `OPENRULETA_MOCK_DB=1` and a console warning. `dev:form`/`dev:ruleta` skip the probe; no runtime/production fallback.
 - `apps/ruleta` has two app modes, chosen by `useAppMode` (`localStorage`
   `<slug>-ruleta-app-mode`) in `RuletaApp`: the raffle (`RuletaClient`) and the
   stand prize wheel (`PrizeWheelClient`, no API, no polling).

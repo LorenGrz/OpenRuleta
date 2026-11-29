@@ -272,7 +272,8 @@ Needed for a real event; skip for local/visual work (mock store covers it).
    version, to add the prize catalog objects above (`public.prizes`,
    `participants.prize_id`, `assign_prize_batch`, the trigger). Without them
    the wheel's participant list fails (it reads `prize_id`), `pnpm dev` falls back
-   to the mock store (its startup probe reads `prize_id`) and `/api/prizes` /
+   to the mock store (its startup probe reads `prize_id` and the
+   `prizes` table) and `/api/prizes` /
    `/api/winners/batch` fail. Re-running it is safe: it is idempotent.
 3. Env files — Next.js reads `.env.local` from **each app's own directory**:
 

@@ -88,8 +88,11 @@ See AGENTS.md for detected commands.
   sorted); `logoUrl` stays the saved path.
 - Raffle stage (`RuletaClient`): title, then the draw mode filling the free
   height (the wheel caps at 820px and shrinks with `100cqmin`), then one
-  control bar across the stage (prize, count, Spin centred, winners, reset;
-  `flex-wrap`) with the messages on a line below.
+  control bar across the stage (prize + count, Spin, winners, reset) with the
+  messages on one line below. The bar is a container: from 51rem a
+  three-column grid keeps Spin centred (the select shrinks and truncates, prize
+  and count never split), winners / reset join the row from 90rem and get
+  their own centred row below that; narrower bars wrap.
 - Draw modes receive `DrawEntry[]` (`{ id, name }`); `Wheel` takes optional
   `fills`, `fullLabels` and `maxWidthClassName`.
 

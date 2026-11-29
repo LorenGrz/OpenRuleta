@@ -67,6 +67,13 @@ import { NumberStepper } from "@/components/NumberStepper";
 const POLL_MS = 5000;
 const m = siteConfig.ruleta.messages;
 const bm = siteConfig.ruleta.batchDraw.messages;
+
+// Winners / reset size on the control bar: lg on a phone (wrapping row) and
+// from an 82rem bar, where two lg buttons always fit side by side in the
+// right column; md between 51rem and 82rem, where they may have to stack in
+// the reserved min-h-20 (two stacked md buttons: 2 x 36px + gap-2 = 80px).
+const ROUND_ACTION_SIZE =
+  "@min-[51rem]:px-4 @min-[51rem]:py-2 @min-[51rem]:text-sm @min-[82rem]:px-6 @min-[82rem]:py-3 @min-[82rem]:text-base";
 function csvFilename(prefix: string): string {
   return `${prefix}-${new Date().toISOString().slice(0, 10)}.csv`;
 }
@@ -249,6 +256,8 @@ export function RuletaClient({ skipIds, setSkipIds }: Props) {
     (batchSetup.prize === null || batchSetup.count !== null);
   const noParticipants = participants.length === 0;
   const poolEmpty = activePool.length === 0 && !noParticipants;
+  // Winners / reset show from the first winner or absentee of the round.
+  const hasRoundActions = winners.length > 0 || skipIds.size > 0;
   // The frozen pool and winner stay on stage until the winner is confirmed or skipped.
   const drawInFlight = draw !== null && (spinning || awaitingConfirm);
   // While a draw is in flight, keep rendering the mode it was spun with
@@ -610,8 +619,11 @@ export function RuletaClient({ skipIds, setSkipIds }: Props) {
                 enough bar it is a three-column grid with Spin in the centre
                 column, so Spin stays centred on the stage; the prize select
                 shrinks (and truncates) before prize + count would split. The
-                winners / reset group sits right of Spin only on a very wide
-                bar, otherwise on its own centred row. A narrow bar wraps.
+                winners / reset group sits in the right column, against Spin:
+                side by side when they fit, stacked otherwise. That column is
+                laid out (and its height reserved) before the buttons appear,
+                so the first winner or absentee never grows the bar and the
+                draw mode above keeps its size. A narrow bar wraps.
                 The messages share one line below it. */}
             <div className="flex w-full flex-none flex-col items-center gap-2 lg:gap-3">
               <div className="@container w-full">
@@ -681,26 +693,32 @@ export function RuletaClient({ skipIds, setSkipIds }: Props) {
                     {spinning ? m.spinning : m.spin}
                   </button>
 
-                  {(winners.length > 0 || skipIds.size > 0) && (
-                    <div className="flex flex-wrap items-end justify-center gap-3 @min-[51rem]:col-span-3 @min-[90rem]:col-span-1 @min-[90rem]:col-start-3 @min-[90rem]:flex-nowrap @min-[90rem]:justify-start">
-                      {winners.length > 0 && (
-                        <button
-                          onClick={() => setShowWinners(true)}
-                          className={`whitespace-nowrap ${buttonClass("secondary", "lg")}`}
-                        >
-                          {fill(m.viewWinners, { n: String(winners.length) })}
-                        </button>
-                      )}
+                  {/* Rendered even while empty from 51rem: min-h-20 covers
+                      two stacked md buttons (80px) and one row of lg ones
+                      (48px), so the row is as tall before the buttons appear
+                      as after. */}
+                  <div
+                    className={`${hasRoundActions ? "flex" : "hidden @min-[51rem]:flex"} min-w-0 flex-wrap items-end justify-center gap-3 @min-[51rem]:col-start-3 @min-[51rem]:min-h-20 @min-[51rem]:content-end @min-[51rem]:justify-start @min-[51rem]:gap-2 @min-[82rem]:flex-nowrap`}
+                  >
+                    {winners.length > 0 && (
+                      <button
+                        onClick={() => setShowWinners(true)}
+                        className={`whitespace-nowrap ${buttonClass("secondary", "lg")} ${ROUND_ACTION_SIZE}`}
+                      >
+                        {fill(m.viewWinners, { n: String(winners.length) })}
+                      </button>
+                    )}
 
+                    {hasRoundActions && (
                       <button
                         onClick={resetRound}
                         disabled={busy}
-                        className={`whitespace-nowrap ${buttonClass("ghost", "lg")}`}
+                        className={`whitespace-nowrap ${buttonClass("ghost", "lg")} ${ROUND_ACTION_SIZE}`}
                       >
                         {m.resetDraw}
                       </button>
-                    </div>
-                  )}
+                    )}
+                  </div>
                 </div>
               </div>
 

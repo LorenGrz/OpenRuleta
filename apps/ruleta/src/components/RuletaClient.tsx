@@ -34,6 +34,7 @@ import { WinnersModal } from "@/components/WinnersModal";
 import { usePrizeCatalog } from "@/components/usePrizeCatalog";
 import { useSoundPreference } from "@/components/useSoundPreference";
 import { downloadCsv, toCsv } from "@/lib/csv";
+import { winnersCsvRows } from "@/lib/winnersByPrize";
 import { useWinnerNotification } from "@/lib/useWinnerNotification";
 import { useSoundEngine } from "@/lib/sound/useSoundEngine";
 import {
@@ -46,6 +47,7 @@ import {
   setWinnerPrize as setWinnerPrizeApi,
   undoWinner as undoWinnerApi,
   type Participant,
+  type Prize,
 } from "@/lib/api";
 
 const POLL_MS = 5000;
@@ -57,16 +59,11 @@ function csvFilename(prefix: string): string {
   return `${prefix}-${new Date().toISOString().slice(0, 10)}.csv`;
 }
 
-function downloadWinnersCsv(winners: Participant[]): void {
+// The sponsor column comes from the catalog by `prizeId` (empty without one).
+function downloadWinnersCsv(winners: Participant[], prizes: Prize[]): void {
   const csv = toCsv(
     siteConfig.ruleta.csv.headers,
-    winners.map((w) => [
-      w.name,
-      w.email,
-      w.document,
-      w.prize ?? "",
-      w.wonAt ?? "",
-    ]),
+    winnersCsvRows(winners, prizes),
   );
   downloadCsv(csvFilename(siteConfig.ruleta.csv.filenamePrefix), csv);
 }
@@ -344,6 +341,8 @@ export function RuletaClient({ skipIds, setSkipIds }: Props) {
     setBusy(true);
     try {
       await undoWinnerApi(id);
+      // The undone winner gives its catalog unit back.
+      prizeCatalog.reload().catch(() => undefined);
       await reload();
     } catch {
       setLoadError(m.undoFailed);
@@ -399,6 +398,13 @@ export function RuletaClient({ skipIds, setSkipIds }: Props) {
     // `remaining` moves with every confirmed / undone winner: refresh on open.
     prizeCatalog.reload().catch(() => undefined);
   }
+
+  // The winners modal groups by catalog prize with `remaining`: refresh it
+  // every time the modal opens.
+  const reloadPrizeCatalog = prizeCatalog.reload;
+  useEffect(() => {
+    if (showWinners) reloadPrizeCatalog().catch(() => undefined);
+  }, [showWinners, reloadPrizeCatalog]);
 
   // Resolves with the server summary; rejects when the import fails so the
   // modal can show the error and keep its preview. `busy` pauses the polling.
@@ -591,9 +597,10 @@ export function RuletaClient({ skipIds, setSkipIds }: Props) {
       {showWinners && (
         <WinnersModal
           winners={winners}
+          prizes={prizeCatalog.prizes}
           busy={busy}
           onClose={() => setShowWinners(false)}
-          onExportCsv={() => downloadWinnersCsv(winners)}
+          onExportCsv={() => downloadWinnersCsv(winners, prizeCatalog.prizes)}
           onUndo={undoWinner}
           onEditPrize={editPrize}
           onNotify={notification.notify}

@@ -345,7 +345,8 @@ export type SiteConfig = {
     prizeCatalog: PrizeCatalogConfig;
     csv: {
       filenamePrefix: string;
-      headers: [string, string, string, string, string];
+      /** Winners CSV columns: [name, email, document, prize, sponsor, won_at]. */
+      headers: [string, string, string, string, string, string];
       /** Filename prefix for the "export all participants" CSV. */
       participantsFilenamePrefix: string;
       /** Columns for the "export all participants" CSV (incl. winners). */
@@ -365,6 +366,18 @@ export type SiteConfig = {
         email: string[];
         document: string[];
       };
+    };
+    /**
+     * "Winners" modal grouped by catalog prize. Only used once a winner has a
+     * catalog prize; otherwise the modal is the plain list.
+     */
+    winnersByPrize: {
+      /** Group heading. Placeholders: {name}, {delivered}, {quantity}. */
+      groupHeading: string;
+      /** A catalog prize nobody has won yet. */
+      groupEmpty: string;
+      /** Heading of the winners with a free-text prize. Placeholder: {n}. */
+      uncatalogedHeading: string;
     };
     /** Winner email — see {@link WinnerEmailConfig}. */
     email: WinnerEmailConfig;
@@ -733,7 +746,7 @@ export const siteConfig = defineSiteConfig({
     },
     csv: {
       filenamePrefix: "winners",
-      headers: ["name", "email", "document", "prize", "won_at"],
+      headers: ["name", "email", "document", "prize", "sponsor", "won_at"],
       participantsFilenamePrefix: "participants",
       participantsHeaders: [
         "name",
@@ -754,6 +767,11 @@ export const siteConfig = defineSiteConfig({
         email: ["email", "e-mail", "mail", "correo", "correo electronico"],
         document: ["document", "documento", "dni", "id", "id number", "cedula"],
       },
+    },
+    winnersByPrize: {
+      groupHeading: "{name} · {delivered}/{quantity}",
+      groupEmpty: "Not drawn yet.",
+      uncatalogedHeading: "Other winners · {n}",
     },
     email: {
       from: "OpenRuleta <no-reply@example.com>",

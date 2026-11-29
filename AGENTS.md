@@ -86,7 +86,9 @@ type-checked. What lives here:
   quantity 1-10,000, logo path starting with `/` under the ruleta's
   `public/`) live in `apps/ruleta/src/lib/prizeCatalog.ts` and match the
   `prizes` check constraints in `supabase/schema.sql`.
-- `ruleta.csv.{filenamePrefix,headers}` (winners export) and the participants
+- `ruleta.csv.{filenamePrefix,headers}` (winners export: name, email,
+  document, prize — the name stored with the winner —, sponsor — from the
+  catalog, empty for a free-text prize —, won_at) and the participants
   export. CSV **import** (wheel menu → "Import CSV"): `importHeaders`,
   `importTemplateFilename`, `importTemplateRows` (fictitious example rows of the
   downloadable template) and `importAliases` (accepted header names per
@@ -94,6 +96,11 @@ type-checked. What lives here:
   event). Rows are validated with the `form.*` rules (`nameMinLength`,
   `docField`, error messages); an old export with 3-digit documents is rejected
   by `docField.pattern`, reported per line.
+- `ruleta.winnersByPrize.*` — the "Winners" modal grouped by catalog prize:
+  `groupHeading` (`{name}`, `{delivered}`, `{quantity}`; same numbers as the
+  catalog), `groupEmpty` (a prize nobody won yet) and `uncatalogedHeading`
+  (`{n}`, winners with a free-text prize). Without catalog winners the modal
+  is the plain list.
 - `ruleta.email.{from,subject,body}` — the winner email. `{name}` / `{prize}`
   placeholders; blank lines in `body` = paragraphs. Simulated (nothing sent)
   unless the ruleta has `SMTP_USER` + `SMTP_PASS` (see the env table); then it

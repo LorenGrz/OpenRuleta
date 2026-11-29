@@ -43,6 +43,12 @@ See AGENTS.md for detected commands.
   `siteConfig.ruleta.prizeCatalog`. The draw bar and the one-winner flow do not
   use the catalog yet; the mock store starts with it empty (`pnpm mock:seed`
   loads the example prizes).
+- `WinnersModal` groups winners by catalog prize once one has a `prizeId`
+  (`groupWinnersByPrize` in `lib/winnersByPrize.ts`): every prize in
+  `sortOrder` with `quantity - remaining`/`quantity`, including prizes nobody
+  won yet, then the free-text winners. The catalog reloads when the modal opens
+  and after an undo. The winners CSV adds a `sponsor` column
+  (`winnersCsvRows`).
 - Draw modes receive `DrawEntry[]` (`{ id, name }`); `Wheel` takes optional
   `fills`, `fullLabels` and `maxWidthClassName`.
 

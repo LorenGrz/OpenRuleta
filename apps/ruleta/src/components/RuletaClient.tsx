@@ -67,6 +67,13 @@ import { NumberStepper } from "@/components/NumberStepper";
 const POLL_MS = 5000;
 const m = siteConfig.ruleta.messages;
 const bm = siteConfig.ruleta.batchDraw.messages;
+
+// Winners / reset size on the control bar: lg on a phone (wrapping row) and
+// from an 82rem bar, where two lg buttons always fit side by side in the
+// right column; md between 51rem and 82rem, where they may have to stack in
+// the reserved min-h-20 (two stacked md buttons: 2 x 36px + gap-2 = 80px).
+const ROUND_ACTION_SIZE =
+  "@min-[51rem]:px-4 @min-[51rem]:py-2 @min-[51rem]:text-sm @min-[82rem]:px-6 @min-[82rem]:py-3 @min-[82rem]:text-base";
 function csvFilename(prefix: string): string {
   return `${prefix}-${new Date().toISOString().slice(0, 10)}.csv`;
 }
@@ -249,6 +256,8 @@ export function RuletaClient({ skipIds, setSkipIds }: Props) {
     (batchSetup.prize === null || batchSetup.count !== null);
   const noParticipants = participants.length === 0;
   const poolEmpty = activePool.length === 0 && !noParticipants;
+  // Winners / reset show from the first winner or absentee of the round.
+  const hasRoundActions = winners.length > 0 || skipIds.size > 0;
   // The frozen pool and winner stay on stage until the winner is confirmed or skipped.
   const drawInFlight = draw !== null && (spinning || awaitingConfirm);
   // While a draw is in flight, keep rendering the mode it was spun with
@@ -684,26 +693,27 @@ export function RuletaClient({ skipIds, setSkipIds }: Props) {
                     {spinning ? m.spinning : m.spin}
                   </button>
 
-                  {/* Rendered even while empty from 51rem: min-h-20 is two
-                      stacked md buttons (2 x 36px + gap-2), so the row is as
-                      tall before the buttons appear as after. */}
+                  {/* Rendered even while empty from 51rem: min-h-20 covers
+                      two stacked md buttons (80px) and one row of lg ones
+                      (48px), so the row is as tall before the buttons appear
+                      as after. */}
                   <div
-                    className={`${winners.length > 0 || skipIds.size > 0 ? "flex" : "hidden @min-[51rem]:flex"} min-w-0 flex-wrap items-end justify-center gap-3 @min-[51rem]:col-start-3 @min-[51rem]:min-h-20 @min-[51rem]:content-end @min-[51rem]:justify-start @min-[51rem]:gap-2`}
+                    className={`${hasRoundActions ? "flex" : "hidden @min-[51rem]:flex"} min-w-0 flex-wrap items-end justify-center gap-3 @min-[51rem]:col-start-3 @min-[51rem]:min-h-20 @min-[51rem]:content-end @min-[51rem]:justify-start @min-[51rem]:gap-2 @min-[82rem]:flex-nowrap`}
                   >
                     {winners.length > 0 && (
                       <button
                         onClick={() => setShowWinners(true)}
-                        className={`whitespace-nowrap ${buttonClass("secondary", "md")}`}
+                        className={`whitespace-nowrap ${buttonClass("secondary", "lg")} ${ROUND_ACTION_SIZE}`}
                       >
                         {fill(m.viewWinners, { n: String(winners.length) })}
                       </button>
                     )}
 
-                    {(winners.length > 0 || skipIds.size > 0) && (
+                    {hasRoundActions && (
                       <button
                         onClick={resetRound}
                         disabled={busy}
-                        className={`whitespace-nowrap ${buttonClass("ghost", "md")}`}
+                        className={`whitespace-nowrap ${buttonClass("ghost", "lg")} ${ROUND_ACTION_SIZE}`}
                       >
                         {m.resetDraw}
                       </button>

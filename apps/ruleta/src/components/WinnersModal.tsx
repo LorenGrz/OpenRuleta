@@ -6,18 +6,11 @@ import { siteConfig } from "@openruleta/config";
 
 import type { Participant, Prize } from "@/lib/api";
 import { groupWinnersByPrize, type PrizeGroup } from "@/lib/winnersByPrize";
+import { FOCUS_RING } from "@/components/focusRing";
+import { fill } from "@/lib/fill";
 
 const m = siteConfig.ruleta.messages;
 const g = siteConfig.ruleta.winnersByPrize;
-
-const FOCUS_RING =
-  "focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white";
-
-const fill = (s: string, vars: Record<string, string | number>) =>
-  Object.entries(vars).reduce(
-    (acc, [k, v]) => acc.replaceAll(`{${k}}`, String(v)),
-    s,
-  );
 
 const NO_PRIZES: Prize[] = [];
 

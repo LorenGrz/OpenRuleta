@@ -4,13 +4,15 @@
 import { useCallback, useId, useRef, useState, type FormEvent } from "react";
 
 import { siteConfig } from "@openruleta/config";
+import {
+  PRIZE_LOGO_URL_MAX_LENGTH,
+  PRIZE_NAME_MAX_LENGTH,
+  PRIZE_SPONSOR_MAX_LENGTH,
+} from "@openruleta/core";
 
 import { PrizeCatalogApiError, type Prize } from "@/lib/api";
 import {
-  MAX_CATALOG_LOGO_LENGTH,
-  MAX_CATALOG_NAME_LENGTH,
   MAX_CATALOG_QUANTITY,
-  MAX_CATALOG_SPONSOR_LENGTH,
   delivered,
   toCatalogDraft,
   validateCatalogDraft,
@@ -21,11 +23,10 @@ import {
 
 import type { PrizeCatalog } from "./usePrizeCatalog";
 import { useDialog } from "./useDialog";
+import { FOCUS_RING_TINT } from "@/components/focusRing";
+import { fill } from "@/lib/fill";
 
 const m = siteConfig.ruleta.prizeCatalog.messages;
-
-const FOCUS_RING =
-  "focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-tint";
 
 const INPUT =
   "w-full rounded-lg border border-white/15 bg-white/5 px-3 py-2 text-sm text-white outline-none transition placeholder:text-white/30 focus:border-primary aria-[invalid=true]:border-error";
@@ -33,26 +34,20 @@ const INPUT =
 /** Above this many units the stock shows as a bar instead of one pip per unit. */
 const MAX_PIPS = 24;
 
-const fill = (s: string, vars: Record<string, string | number>) =>
-  Object.entries(vars).reduce(
-    (acc, [k, v]) => acc.replaceAll(`{${k}}`, String(v)),
-    s,
-  );
-
 function errorText(code: CatalogFieldError, deliveredUnits: number): string {
   switch (code) {
     case "nameRequired":
       return m.errorNameRequired;
     case "nameTooLong":
-      return fill(m.errorNameTooLong, { max: MAX_CATALOG_NAME_LENGTH });
+      return fill(m.errorNameTooLong, { max: PRIZE_NAME_MAX_LENGTH });
     case "sponsorTooLong":
-      return fill(m.errorSponsorTooLong, { max: MAX_CATALOG_SPONSOR_LENGTH });
+      return fill(m.errorSponsorTooLong, { max: PRIZE_SPONSOR_MAX_LENGTH });
     case "quantityInvalid":
       return fill(m.errorQuantityInvalid, { max: MAX_CATALOG_QUANTITY });
     case "quantityBelowDelivered":
       return fill(m.errorQuantityBelowDelivered, { n: deliveredUnits });
     case "logoInvalid":
-      return fill(m.errorLogoInvalid, { max: MAX_CATALOG_LOGO_LENGTH });
+      return fill(m.errorLogoInvalid, { max: PRIZE_LOGO_URL_MAX_LENGTH });
   }
 }
 
@@ -204,7 +199,7 @@ function PrizeForm({ prize, saving, error, onSubmit, onCancel }: FormProps) {
           aria-invalid={errors.name !== undefined}
           aria-describedby={describedBy("name")}
           onChange={(e) => set("name", e.target.value)}
-          className={`${INPUT} ${FOCUS_RING}`}
+          className={`${INPUT} ${FOCUS_RING_TINT}`}
         />
         {fieldError("name")}
       </div>
@@ -222,7 +217,7 @@ function PrizeForm({ prize, saving, error, onSubmit, onCancel }: FormProps) {
             aria-invalid={errors.sponsor !== undefined}
             aria-describedby={describedBy("sponsor")}
             onChange={(e) => set("sponsor", e.target.value)}
-            className={`${INPUT} ${FOCUS_RING}`}
+            className={`${INPUT} ${FOCUS_RING_TINT}`}
           />
           {fieldError("sponsor")}
         </div>
@@ -238,7 +233,7 @@ function PrizeForm({ prize, saving, error, onSubmit, onCancel }: FormProps) {
             aria-invalid={errors.quantity !== undefined}
             aria-describedby={describedBy("quantity")}
             onChange={(e) => set("quantity", e.target.value)}
-            className={`${INPUT} tabular-nums ${FOCUS_RING}`}
+            className={`${INPUT} tabular-nums ${FOCUS_RING_TINT}`}
           />
           {fieldError("quantity")}
         </div>
@@ -258,7 +253,7 @@ function PrizeForm({ prize, saving, error, onSubmit, onCancel }: FormProps) {
             aria-invalid={errors.logoUrl !== undefined}
             aria-describedby={describedBy("logoUrl", ids.logoHint)}
             onChange={(e) => set("logoUrl", e.target.value)}
-            className={`${INPUT} font-mono ${FOCUS_RING}`}
+            className={`${INPUT} font-mono ${FOCUS_RING_TINT}`}
           />
           <LogoTile
             key={logoPreview ?? ""}
@@ -283,14 +278,14 @@ function PrizeForm({ prize, saving, error, onSubmit, onCancel }: FormProps) {
           type="button"
           onClick={onCancel}
           disabled={saving}
-          className={`rounded-lg px-3 py-2 text-sm font-medium text-white/70 transition hover:text-white disabled:opacity-40 ${FOCUS_RING}`}
+          className={`rounded-lg px-3 py-2 text-sm font-medium text-white/70 transition hover:text-white disabled:opacity-40 ${FOCUS_RING_TINT}`}
         >
           {m.cancel}
         </button>
         <button
           type="submit"
           disabled={saving}
-          className={`rounded-lg bg-primary px-4 py-2 text-sm font-semibold text-white transition hover:bg-primary-hover disabled:cursor-not-allowed disabled:opacity-40 ${FOCUS_RING}`}
+          className={`rounded-lg bg-primary px-4 py-2 text-sm font-semibold text-white transition hover:bg-primary-hover disabled:cursor-not-allowed disabled:opacity-40 ${FOCUS_RING_TINT}`}
         >
           {saving ? m.saving : prize ? m.save : m.create}
         </button>
@@ -409,7 +404,7 @@ export function PrizeCatalogModal({ catalog, onClose }: Props) {
             ref={closeRef}
             onClick={requestClose}
             disabled={busy}
-            className={`rounded-lg bg-white/10 px-3 py-1.5 text-xs font-medium text-white/80 transition hover:bg-white/20 disabled:opacity-40 ${FOCUS_RING}`}
+            className={`rounded-lg bg-white/10 px-3 py-1.5 text-xs font-medium text-white/80 transition hover:bg-white/20 disabled:opacity-40 ${FOCUS_RING_TINT}`}
           >
             {m.close}
           </button>
@@ -480,7 +475,7 @@ export function PrizeCatalogModal({ catalog, onClose }: Props) {
                           }
                           disabled={busy}
                           aria-label={rowAction(m.edit, prize.name)}
-                          className={`rounded-md px-2.5 py-1 text-xs font-medium text-white/80 transition hover:bg-white/10 hover:text-white disabled:opacity-40 ${FOCUS_RING}`}
+                          className={`rounded-md px-2.5 py-1 text-xs font-medium text-white/80 transition hover:bg-white/10 hover:text-white disabled:opacity-40 ${FOCUS_RING_TINT}`}
                         >
                           {m.edit}
                         </button>
@@ -489,7 +484,7 @@ export function PrizeCatalogModal({ catalog, onClose }: Props) {
                           onClick={() => remove(prize)}
                           disabled={busy}
                           aria-label={rowAction(m.delete, prize.name)}
-                          className={`rounded-md px-2.5 py-1 text-xs font-medium text-white/60 transition hover:bg-error/15 hover:text-error disabled:opacity-40 ${FOCUS_RING}`}
+                          className={`rounded-md px-2.5 py-1 text-xs font-medium text-white/60 transition hover:bg-error/15 hover:text-error disabled:opacity-40 ${FOCUS_RING_TINT}`}
                         >
                           {deletingId === prize.id ? m.deleting : m.delete}
                         </button>
@@ -545,7 +540,7 @@ export function PrizeCatalogModal({ catalog, onClose }: Props) {
             type="button"
             onClick={() => startEditing({ mode: "new" })}
             disabled={busy || editing?.mode === "new"}
-            className={`rounded-lg bg-primary px-4 py-2 text-sm font-semibold text-white transition hover:bg-primary-hover disabled:cursor-not-allowed disabled:opacity-40 ${FOCUS_RING}`}
+            className={`rounded-lg bg-primary px-4 py-2 text-sm font-semibold text-white transition hover:bg-primary-hover disabled:cursor-not-allowed disabled:opacity-40 ${FOCUS_RING_TINT}`}
           >
             {m.addPrize}
           </button>

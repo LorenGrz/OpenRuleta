@@ -58,13 +58,11 @@ import {
   type Participant,
   type Prize,
 } from "@/lib/api";
+import { fill } from "@/lib/fill";
 
 const POLL_MS = 5000;
 const m = siteConfig.ruleta.messages;
 const bm = siteConfig.ruleta.batchDraw.messages;
-const fill = (s: string, vars: Record<string, string>) =>
-  Object.entries(vars).reduce((acc, [k, v]) => acc.replaceAll(`{${k}}`, v), s);
-
 function csvFilename(prefix: string): string {
   return `${prefix}-${new Date().toISOString().slice(0, 10)}.csv`;
 }

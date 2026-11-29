@@ -17,17 +17,10 @@ import {
 } from "@/lib/prizes";
 
 import { useDialog } from "./useDialog";
+import { FOCUS_RING } from "@/components/focusRing";
+import { fill } from "@/lib/fill";
 
 const m = siteConfig.ruleta.prizeWheel.messages;
-
-const FOCUS_RING =
-  "focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white";
-
-const fill = (s: string, vars: Record<string, string | number>) =>
-  Object.entries(vars).reduce(
-    (acc, [k, v]) => acc.replaceAll(`{${k}}`, String(v)),
-    s,
-  );
 
 function errorText(code: PrizeDraftError): string {
   switch (code) {

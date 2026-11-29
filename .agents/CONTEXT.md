@@ -71,6 +71,10 @@ See AGENTS.md for detected commands.
 - The SQL (`assign_prize_batch`, the guard trigger) has never run against a
   real Supabase project, and the multi-prize UI has not been checked in a
   browser (see `docs/plans/HANDOFF.md`).
+- Shared wheel helpers: `lib/fill.ts` (config `{key}` placeholders),
+  `components/focusRing.ts` (`FOCUS_RING`, `FOCUS_RING_TINT`), `lib/http.ts`
+  (`isJson` for the JSON-only write routes). Catalog length limits and
+  `cleanOptional` live once in core `prize-rules.ts`.
 - Draw modes receive `DrawEntry[]` (`{ id, name }`); `Wheel` takes optional
   `fills`, `fullLabels` and `maxWidthClassName`.
 

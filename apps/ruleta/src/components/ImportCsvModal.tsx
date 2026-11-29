@@ -13,6 +13,8 @@ import {
   type ImportMapping,
 } from "@/lib/importParticipants";
 import { importRules } from "@/lib/importRules";
+import { FOCUS_RING } from "@/components/focusRing";
+import { fill } from "@/lib/fill";
 
 const m = siteConfig.ruleta.messages;
 const csv = siteConfig.ruleta.csv;
@@ -23,17 +25,8 @@ const PREVIEW_ERRORS = 20;
 // Position of each field in `csv.importHeaders`.
 const FIELD_HEADER_INDEX = { name: 0, email: 1, document: 2 } as const;
 
-const FOCUS_RING =
-  "focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white";
-
 const FOCUSABLE =
   'button:not([disabled]), [href], input:not([disabled]), [tabindex]:not([tabindex="-1"])';
-
-const fill = (s: string, vars: Record<string, string | number>) =>
-  Object.entries(vars).reduce(
-    (acc, [k, v]) => acc.replaceAll(`{${k}}`, String(v)),
-    s,
-  );
 
 type Props = {
   onClose: () => void;

@@ -10,22 +10,15 @@ import type { Participant, Prize } from "@/lib/api";
 import { BatchRevealCard } from "./BatchRevealCard";
 import { filledSlots } from "./useBatchDraw";
 import { useDialog } from "./useDialog";
+import { FOCUS_RING_TINT } from "@/components/focusRing";
+import { fill } from "@/lib/fill";
 
 const m = siteConfig.ruleta.batchDraw.messages;
 const confettiColors = siteConfig.ruleta.confettiColors;
 
-const FOCUS_RING =
-  "focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-tint";
-
 /** Gap between two cards' entrances; capped so a long batch is dealt fast. */
 const STAGGER_MS = 80;
 const MAX_STAGGERED = 12;
-
-const fill = (s: string, vars: Record<string, string | number>) =>
-  Object.entries(vars).reduce(
-    (acc, [k, v]) => acc.replaceAll(`{${k}}`, String(v)),
-    s,
-  );
 
 /** The dialog grows with the batch: one card stays compact, four fill a row. */
 function widthClass(n: number): string {
@@ -178,7 +171,7 @@ export function BatchRevealModal({
             type="button"
             onClick={requestCancel}
             disabled={confirming}
-            className={`rounded-lg px-4 py-3 text-sm font-medium text-white/70 transition hover:text-white disabled:opacity-40 ${FOCUS_RING}`}
+            className={`rounded-lg px-4 py-3 text-sm font-medium text-white/70 transition hover:text-white disabled:opacity-40 ${FOCUS_RING_TINT}`}
           >
             {m.cancel}
           </button>
@@ -187,7 +180,7 @@ export function BatchRevealModal({
             type="button"
             onClick={onConfirm}
             disabled={confirming || n === 0}
-            className={`rounded-lg bg-primary px-6 py-3 font-semibold text-white transition hover:bg-primary-hover disabled:cursor-not-allowed disabled:opacity-50 ${FOCUS_RING}`}
+            className={`rounded-lg bg-primary px-6 py-3 font-semibold text-white transition hover:bg-primary-hover disabled:cursor-not-allowed disabled:opacity-50 ${FOCUS_RING_TINT}`}
           >
             {confirming ? m.confirming : m.confirmAll}
           </button>

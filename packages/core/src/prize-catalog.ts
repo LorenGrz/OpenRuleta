@@ -30,6 +30,7 @@ import {
   PrizeOutOfStockError,
   PrizeQuantityTooLowError,
 } from "./prize-errors.ts";
+import { cleanOptional } from "./prize-rules.ts";
 import { getSupabaseClient } from "./supabase.ts";
 import {
   PRIZE_COLUMNS,
@@ -97,11 +98,6 @@ async function mapped<T>(run: () => Promise<T>): Promise<T> {
   } catch (err) {
     throw mapPrizeError(err);
   }
-}
-
-function cleanOptional(value: string | null | undefined): string | null {
-  const trimmed = (value ?? "").trim();
-  return trimmed.length > 0 ? trimmed : null;
 }
 
 // ── Database surface (Supabase; faked in tests) ────────────────────────────

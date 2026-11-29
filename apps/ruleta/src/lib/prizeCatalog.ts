@@ -2,14 +2,19 @@
  *  /api/prizes and /api/winners/batch routes (server). Not the stand prize
  *  wheel (`prizes.ts`). No React, no config imports (tested with node:test). */
 
-import type { Prize, PrizeInput, PrizePatch } from "@openruleta/core";
+import {
+  PRIZE_LOGO_URL_MAX_LENGTH,
+  PRIZE_NAME_MAX_LENGTH,
+  PRIZE_SPONSOR_MAX_LENGTH,
+  type Prize,
+  type PrizeInput,
+  type PrizePatch,
+} from "@openruleta/core";
 
 import { isUuid } from "./uuid.ts";
 
-// Same limits as the `prizes` check constraints in supabase/schema.sql.
-export const MAX_CATALOG_NAME_LENGTH = 80;
-export const MAX_CATALOG_SPONSOR_LENGTH = 80;
-export const MAX_CATALOG_LOGO_LENGTH = 300;
+// Length limits (PRIZE_*_MAX_LENGTH) come from core and match the `prizes`
+// check constraints in supabase/schema.sql.
 export const MAX_CATALOG_QUANTITY = 10_000;
 /** No batch can be larger than a prize's quantity. */
 export const MAX_BATCH_SIZE = MAX_CATALOG_QUANTITY;
@@ -53,7 +58,7 @@ function checkName(value: unknown): Field<string> {
   if (typeof value !== "string") return { ok: false, error: "nameRequired" };
   const name = value.trim();
   if (name === "") return { ok: false, error: "nameRequired" };
-  if (name.length > MAX_CATALOG_NAME_LENGTH || CONTROL_CHARS.test(name)) {
+  if (name.length > PRIZE_NAME_MAX_LENGTH || CONTROL_CHARS.test(name)) {
     return { ok: false, error: "nameTooLong" };
   }
   return { ok: true, value: name };
@@ -64,7 +69,7 @@ function checkSponsor(value: unknown): Field<string | null> {
   if (typeof value !== "string") return { ok: false, error: "sponsorTooLong" };
   const sponsor = value.trim();
   if (
-    sponsor.length > MAX_CATALOG_SPONSOR_LENGTH ||
+    sponsor.length > PRIZE_SPONSOR_MAX_LENGTH ||
     CONTROL_CHARS.test(sponsor)
   ) {
     return { ok: false, error: "sponsorTooLong" };
@@ -89,7 +94,7 @@ function checkLogoUrl(value: unknown): Field<string | null> {
   if (typeof value !== "string") return { ok: false, error: "logoInvalid" };
   const logoUrl = value.trim();
   if (logoUrl === "") return { ok: true, value: null };
-  if (logoUrl.length > MAX_CATALOG_LOGO_LENGTH || !LOGO_PATH.test(logoUrl)) {
+  if (logoUrl.length > PRIZE_LOGO_URL_MAX_LENGTH || !LOGO_PATH.test(logoUrl)) {
     return { ok: false, error: "logoInvalid" };
   }
   return { ok: true, value: logoUrl };

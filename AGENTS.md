@@ -88,7 +88,8 @@ type-checked. What lives here:
   and `/api/winners/batch`. Limits (80-character name and sponsor, quantity
   1-10,000, logo path of up to 300 characters starting with `/` under the
   ruleta's `public/`) live in `apps/ruleta/src/lib/prizeCatalog.ts`; the
-  length limits match the `prizes` check constraints in `supabase/schema.sql`.
+  length limits come from `packages/core/src/prize-rules.ts` and match the
+  `prizes` check constraints in `supabase/schema.sql`.
 - `ruleta.batchDraw.messages.*` — the batch draw (only shown when the
   catalog has prizes). Draw bar: `prizeLabel`, `freeOption` (the
   single-winner, free-text-prize draw), `prizeOption` (`{name}` / `{left}`),

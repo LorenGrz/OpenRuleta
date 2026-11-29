@@ -2,11 +2,14 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 
 import {
+  PRIZE_LOGO_URL_MAX_LENGTH,
+  PRIZE_NAME_MAX_LENGTH,
+  PRIZE_SPONSOR_MAX_LENGTH,
+} from "@openruleta/core";
+
+import {
   MAX_BATCH_SIZE,
-  MAX_CATALOG_LOGO_LENGTH,
-  MAX_CATALOG_NAME_LENGTH,
   MAX_CATALOG_QUANTITY,
-  MAX_CATALOG_SPONSOR_LENGTH,
   delivered,
   parseBatchBody,
   parseNewPrize,
@@ -63,13 +66,12 @@ test("parseNewPrize: rejects a missing, blank, too long or non-string name", () 
     "",
     "   ",
     42,
-    "x".repeat(MAX_CATALOG_NAME_LENGTH + 1),
+    "x".repeat(PRIZE_NAME_MAX_LENGTH + 1),
   ]) {
     assert.equal(parseNewPrize({ name, quantity: 1 }).ok, false, String(name));
   }
   assert.ok(
-    parseNewPrize({ name: "x".repeat(MAX_CATALOG_NAME_LENGTH), quantity: 1 })
-      .ok,
+    parseNewPrize({ name: "x".repeat(PRIZE_NAME_MAX_LENGTH), quantity: 1 }).ok,
   );
 });
 
@@ -106,7 +108,7 @@ test("parseNewPrize: sponsor is bounded and must be a string or null", () => {
     parseNewPrize({
       name: "Mug",
       quantity: 1,
-      sponsor: "x".repeat(MAX_CATALOG_SPONSOR_LENGTH + 1),
+      sponsor: "x".repeat(PRIZE_SPONSOR_MAX_LENGTH + 1),
     }).ok,
     false,
   );
@@ -125,7 +127,7 @@ test("parseNewPrize: logoUrl must be a same-site path under /", () => {
     "/\\example.com",
     "/logos/my logo.svg",
     "javascript:alert(1)",
-    `/${"x".repeat(MAX_CATALOG_LOGO_LENGTH)}`,
+    `/${"x".repeat(PRIZE_LOGO_URL_MAX_LENGTH)}`,
     12,
   ];
   for (const logoUrl of bad) {
@@ -280,7 +282,7 @@ test("validateCatalogDraft: a valid draft yields the trimmed prize", () => {
 test("validateCatalogDraft: reports one error per field", () => {
   const v = validateCatalogDraft({
     name: "",
-    sponsor: "x".repeat(MAX_CATALOG_SPONSOR_LENGTH + 1),
+    sponsor: "x".repeat(PRIZE_SPONSOR_MAX_LENGTH + 1),
     quantity: "1.5",
     logoUrl: "logo.svg",
   });

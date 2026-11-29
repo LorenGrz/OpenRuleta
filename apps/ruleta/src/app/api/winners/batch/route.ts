@@ -10,6 +10,7 @@ import {
   PrizeOutOfStockError,
 } from "@openruleta/core";
 
+import { isJson } from "@/lib/http";
 import { parseBatchBody, type PrizeCatalogErrorCode } from "@/lib/prizeCatalog";
 
 /**
@@ -43,9 +44,7 @@ function fail(status: number, error: string, code: PrizeCatalogErrorCode) {
 }
 
 export async function POST(request: Request) {
-  // Only JSON: a cross-site <form> can send text/plain bodies without a CORS
-  // preflight, so refuse anything else before reading it.
-  if (!request.headers.get("content-type")?.startsWith("application/json")) {
+  if (!isJson(request)) {
     return fail(
       415,
       siteConfig.ruleta.messages.importUnsupportedType,

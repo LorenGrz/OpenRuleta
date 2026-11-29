@@ -5,11 +5,9 @@ import { useEffect, useId, useRef } from "react";
 import { siteConfig } from "@openruleta/config";
 
 import type { WinnerNotificationState } from "@/lib/useWinnerNotification";
+import { FOCUS_RING } from "@/components/focusRing";
 
 const m = siteConfig.ruleta.messages;
-
-const FOCUS_RING =
-  "focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white";
 
 const FOCUSABLE =
   'button:not([disabled]), [href], input:not([disabled]), [tabindex]:not([tabindex="-1"])';

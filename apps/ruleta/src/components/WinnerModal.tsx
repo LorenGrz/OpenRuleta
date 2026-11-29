@@ -7,13 +7,11 @@ import { siteConfig } from "@openruleta/config";
 import { maskDoc } from "@openruleta/core";
 
 import type { Participant } from "@/lib/api";
+import { FOCUS_RING } from "@/components/focusRing";
 
 const m = siteConfig.ruleta.messages;
 const doc = siteConfig.form.docField;
 const confettiColors = siteConfig.ruleta.confettiColors;
-
-const FOCUS_RING =
-  "focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white";
 
 function timeLabel(iso: string): string {
   return new Date(iso).toLocaleTimeString(siteConfig.locale, {

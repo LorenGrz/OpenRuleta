@@ -26,6 +26,12 @@ import { dirname, join } from "node:path";
 
 import { PRIZE_DB_ERROR } from "./prize-errors.ts";
 import {
+  cleanOptional,
+  PRIZE_LOGO_URL_MAX_LENGTH,
+  PRIZE_NAME_MAX_LENGTH,
+  PRIZE_SPONSOR_MAX_LENGTH,
+} from "./prize-rules.ts";
+import {
   toPrize,
   type ParticipantRow,
   type Prize,
@@ -297,27 +303,20 @@ function dbError(code: string, message: string): Error {
 }
 
 // Same limits as the `prizes` check constraints (SQLSTATE 23514).
-const MAX_PRIZE_NAME = 80;
-const MAX_PRIZE_SPONSOR = 80;
-const MAX_PRIZE_LOGO_URL = 300;
 
 function checkPrizeRow(row: PrizeRow): void {
   const name = row.name.trim();
   if (
     name.length === 0 ||
-    row.name.length > MAX_PRIZE_NAME ||
-    (row.sponsor !== null && row.sponsor.length > MAX_PRIZE_SPONSOR) ||
-    (row.logo_url !== null && row.logo_url.length > MAX_PRIZE_LOGO_URL) ||
+    row.name.length > PRIZE_NAME_MAX_LENGTH ||
+    (row.sponsor !== null && row.sponsor.length > PRIZE_SPONSOR_MAX_LENGTH) ||
+    (row.logo_url !== null &&
+      row.logo_url.length > PRIZE_LOGO_URL_MAX_LENGTH) ||
     !Number.isInteger(row.quantity) ||
     row.quantity <= 0
   ) {
     throw dbError("23514", "Prize violates a check constraint.");
   }
-}
-
-function cleanOptional(value: string | null | undefined): string | null {
-  const trimmed = (value ?? "").trim();
-  return trimmed.length > 0 ? trimmed : null;
 }
 
 function delivered(store: Store, prizeId: string): number {

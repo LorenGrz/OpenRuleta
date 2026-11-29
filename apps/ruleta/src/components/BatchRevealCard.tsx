@@ -7,18 +7,11 @@ import { siteConfig } from "@openruleta/config";
 import { maskDoc } from "@openruleta/core";
 
 import type { Participant, Prize } from "@/lib/api";
+import { FOCUS_RING_TINT } from "@/components/focusRing";
+import { fill } from "@/lib/fill";
 
 const m = siteConfig.ruleta.batchDraw.messages;
 const doc = siteConfig.form.docField;
-
-const FOCUS_RING =
-  "focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-tint";
-
-const fill = (s: string, vars: Record<string, string | number>) =>
-  Object.entries(vars).reduce(
-    (acc, [k, v]) => acc.replaceAll(`{${k}}`, String(v)),
-    s,
-  );
 
 /** Sponsor logo on a light tile (logos are drawn for light backgrounds); nothing without one. */
 function PrizeLogo({ src }: { src: string }) {
@@ -107,7 +100,7 @@ export function BatchRevealCard({
         ref={cardRef}
         tabIndex={-1}
         aria-label={fill(m.cardAriaLabel, { n: place, total })}
-        className={`flex w-full flex-col gap-2 rounded-xl border border-dashed border-white/20 px-5 py-4 text-left sm:w-64 ${animation} ${FOCUS_RING}`}
+        className={`flex w-full flex-col gap-2 rounded-xl border border-dashed border-white/20 px-5 py-4 text-left sm:w-64 ${animation} ${FOCUS_RING_TINT}`}
       >
         {placeNumber}
         <p className="text-sm leading-snug text-white/60">{m.emptySlot}</p>
@@ -125,7 +118,7 @@ export function BatchRevealCard({
           ? undefined
           : { animationDelay: `${enterDelayMs}ms` }
       }
-      className={`relative flex w-full flex-col rounded-xl bg-white/5 text-left ring-1 ring-inset ring-white/10 sm:w-64 ${animation} ${FOCUS_RING}`}
+      className={`relative flex w-full flex-col rounded-xl bg-white/5 text-left ring-1 ring-inset ring-white/10 sm:w-64 ${animation} ${FOCUS_RING_TINT}`}
     >
       <div className="flex flex-1 flex-col gap-1 px-5 pb-4 pt-4">
         <div className="flex items-start justify-between gap-3">
@@ -139,7 +132,7 @@ export function BatchRevealCard({
               aria-label={fill(m.absentRedrawAriaLabel, {
                 name: participant.name,
               })}
-              className={`-mr-2 -mt-1 rounded-md px-2 py-1 text-xs font-medium text-white/60 ring-1 ring-inset ring-white/15 transition hover:bg-white/10 hover:text-white disabled:cursor-not-allowed disabled:opacity-40 ${FOCUS_RING}`}
+              className={`-mr-2 -mt-1 rounded-md px-2 py-1 text-xs font-medium text-white/60 ring-1 ring-inset ring-white/15 transition hover:bg-white/10 hover:text-white disabled:cursor-not-allowed disabled:opacity-40 ${FOCUS_RING_TINT}`}
             >
               {m.absentRedraw}
             </button>

@@ -11,6 +11,7 @@ import {
   updatePrize,
 } from "@openruleta/core";
 
+import { isJson } from "@/lib/http";
 import {
   parseNewPrize,
   parsePrizeId,
@@ -43,14 +44,6 @@ const m = siteConfig.ruleta.prizeCatalog.messages;
 
 function fail(status: number, error: string, code: PrizeCatalogErrorCode) {
   return NextResponse.json({ error, code }, { status });
-}
-
-// Only JSON: a cross-site <form> can send text/plain bodies without a CORS
-// preflight, so writes refuse anything else before reading the body.
-function isJson(request: Request): boolean {
-  return (
-    request.headers.get("content-type")?.startsWith("application/json") ?? false
-  );
 }
 
 async function readBody(request: Request): Promise<unknown> {

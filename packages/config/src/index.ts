@@ -476,6 +476,8 @@ export type SiteConfig = {
       noWinners: string;
       addPrize: string;
       undoWinner: string;
+      /** Accessible name of a winner's undo button. Placeholder: {name}. */
+      undoWinnerAriaLabel: string;
       editPrizePrompt: string;
       /** confirm() dialogs — {name} / {n} are substituted. */
       confirmDelete: string;
@@ -896,6 +898,7 @@ export const siteConfig = defineSiteConfig({
       noWinners: "No winners yet.",
       addPrize: "Add prize",
       undoWinner: "Undo win",
+      undoWinnerAriaLabel: "Undo win: {name}",
       editPrizePrompt: "Prize for {name}:",
       confirmDelete: "Remove {name} from the database? This cannot be undone.",
       confirmDeleteAll:

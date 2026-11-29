@@ -51,9 +51,7 @@ function notifyAction(w: Participant): string {
 }
 
 function notifyLabel(w: Participant): string {
-  return m.notifyAriaLabel
-    .replace("{action}", notifyAction(w))
-    .replace("{name}", w.name);
+  return fill(m.notifyAriaLabel, { action: notifyAction(w), name: w.name });
 }
 
 function WinnerRow({
@@ -101,7 +99,7 @@ function WinnerRow({
             className={`${chipShown ? "ml-2 " : ""}mt-1 inline-block rounded-full bg-green-500/10 px-2 py-0.5 text-[11px] text-green-400 ring-1 ring-inset ring-green-500/20`}
           >
             <time dateTime={w.notifiedAt}>
-              {m.notifiedBadge.replace("{time}", timeLabel(w.notifiedAt))}
+              {fill(m.notifiedBadge, { time: timeLabel(w.notifiedAt) })}
             </time>
           </span>
         )}
@@ -123,7 +121,7 @@ function WinnerRow({
         onClick={() => onUndo(w.id)}
         disabled={busy}
         title={m.undoWinner}
-        aria-label={`${m.undoWinner}: ${w.name}`}
+        aria-label={fill(m.undoWinnerAriaLabel, { name: w.name })}
         className={ICON_BUTTON}
       >
         <XIcon />
@@ -243,7 +241,7 @@ export function WinnersModal({
       >
         <header className="flex items-center justify-between gap-3 border-b border-white/10 px-6 py-4">
           <h3 className={MODAL_TITLE}>
-            {m.winnersHeading.replace("{n}", String(winners.length))}
+            {fill(m.winnersHeading, { n: winners.length })}
           </h3>
           <div className="flex items-center gap-2">
             <button

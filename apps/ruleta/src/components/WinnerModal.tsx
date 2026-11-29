@@ -9,7 +9,7 @@ import { maskDoc } from "@openruleta/core";
 import type { Participant } from "@/lib/api";
 import { buttonClass, ICON_BUTTON } from "@/components/buttons";
 import { XIcon } from "@/components/icons";
-import { MODAL_BACKDROP, MODAL_TITLE } from "@/components/modal";
+import { MODAL_BACKDROP, MODAL_TITLE, MODAL_PANEL } from "@/components/modal";
 
 const m = siteConfig.ruleta.messages;
 const doc = siteConfig.form.docField;
@@ -86,7 +86,9 @@ export function WinnerModal({
 
   return (
     <div className={MODAL_BACKDROP}>
-      <div className="relative w-full max-w-md rounded-2xl border border-white/10 bg-panel p-8 text-center shadow-2xl">
+      <div
+        className={`relative w-full max-w-md p-8 text-center ${MODAL_PANEL}`}
+      >
         {!confirmed && onCancel && (
           <button
             onClick={onCancel}

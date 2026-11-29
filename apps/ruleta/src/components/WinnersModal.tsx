@@ -9,7 +9,7 @@ import { groupWinnersByPrize, type PrizeGroup } from "@/lib/winnersByPrize";
 import { fill } from "@/lib/fill";
 import { buttonClass, ICON_BUTTON } from "@/components/buttons";
 import { XIcon } from "@/components/icons";
-import { MODAL_BACKDROP, MODAL_TITLE } from "@/components/modal";
+import { MODAL_BACKDROP, MODAL_TITLE, MODAL_PANEL } from "@/components/modal";
 
 const m = siteConfig.ruleta.messages;
 const g = siteConfig.ruleta.winnersByPrize;
@@ -237,7 +237,7 @@ export function WinnersModal({
     <div onClick={onClose} className={MODAL_BACKDROP}>
       <div
         onClick={(e) => e.stopPropagation()}
-        className="flex max-h-[80vh] w-full max-w-lg flex-col rounded-2xl border border-white/10 bg-panel shadow-2xl"
+        className={`flex max-h-[80vh] w-full max-w-lg flex-col ${MODAL_PANEL}`}
       >
         <header className="flex items-center justify-between gap-3 border-b border-white/10 px-6 py-4">
           <h3 className={MODAL_TITLE}>

@@ -76,11 +76,12 @@ See AGENTS.md for detected commands.
   JSON-only write routes). Catalog length limits and `cleanOptional` live once
   in core `prize-rules.ts`.
 - One button family: `buttonClass(variant, size)` in `components/buttons.ts`
-  (primary, secondary, ghost, danger; sm, md, lg) plus `ICON_BUTTON`; only the
+  (primary, secondary, ghost, danger; sm, md, lg) plus `ICON_BUTTON` and
+  `ICON_BUTTON_DANGER` (destructive icon buttons); only the
   big "Spin" pills keep their own style. Number inputs use `NumberStepper`
   (text input, numeric keyboard, − / +, no native spinner; rules in
-  `lib/stepper.ts`). Modals share `components/modal.ts` (`MODAL_BACKDROP`,
-  `MODAL_PANEL`, `MODAL_TITLE`) over the theme tokens `panel`,
+  `lib/stepper.ts`). Every dialog uses `components/modal.ts` (`MODAL_BACKDROP`,
+  or `MODAL_OVERLAY` plus its own z-index, `MODAL_PANEL`, `MODAL_TITLE`) over the theme tokens `panel`,
   `panel-sunken` and `heading`.
 - Logo picker: `LogoPicker` in the catalog form lists `public/logos/` through
   the read-only `GET /api/logos` (`lib/logos.ts` keeps plain image names, `lib/logosDir.ts` reads the folder,

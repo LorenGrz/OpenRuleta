@@ -148,6 +148,8 @@ export type PrizeWheelConfig = {
     namePlaceholder: string;
     addPrize: string;
     removePrize: string;
+    /** Accessible name of a row's remove button. Placeholder: {name} (or the row number). */
+    removePrizeAriaLabel: string;
     save: string;
     cancel: string;
     restoreDefaults: string;
@@ -463,6 +465,8 @@ export type SiteConfig = {
       skippedTag: string;
       newTag: string;
       deleteEntry: string;
+      /** Accessible name of a participant's delete button. Placeholder: {name}. */
+      deleteEntryAriaLabel: string;
       winnerHeading: string;
       prizeLabel: string;
       prizePlaceholder: string;
@@ -706,6 +710,7 @@ export const siteConfig = defineSiteConfig({
         namePlaceholder: "Prize name",
         addPrize: "Add prize",
         removePrize: "Remove prize",
+        removePrizeAriaLabel: "Remove prize: {name}",
         save: "Save",
         cancel: "Cancel",
         restoreDefaults: "Restore defaults",
@@ -886,6 +891,7 @@ export const siteConfig = defineSiteConfig({
       skippedTag: "out",
       newTag: "New",
       deleteEntry: "Remove from database",
+      deleteEntryAriaLabel: "Remove from database: {name}",
       winnerHeading: "Winner",
       prizeLabel: "Prize (optional)",
       prizePlaceholder: "e.g. Gift card, book, T-shirt…",

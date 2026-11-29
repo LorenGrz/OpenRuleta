@@ -19,9 +19,9 @@ import {
 import { useDialog } from "./useDialog";
 import { FOCUS_RING } from "@/components/focusRing";
 import { fill } from "@/lib/fill";
-import { buttonClass, ICON_BUTTON } from "@/components/buttons";
+import { buttonClass, ICON_BUTTON_DANGER } from "@/components/buttons";
 import { XIcon } from "@/components/icons";
-import { MODAL_BACKDROP, MODAL_TITLE } from "@/components/modal";
+import { MODAL_BACKDROP, MODAL_TITLE, MODAL_PANEL } from "@/components/modal";
 
 const m = siteConfig.ruleta.prizeWheel.messages;
 
@@ -110,7 +110,7 @@ export function PrizesEditorModal({
         aria-modal="true"
         aria-labelledby={titleId}
         aria-describedby={hintId}
-        className="flex max-h-[90vh] w-full max-w-xl flex-col rounded-2xl border border-white/10 bg-panel text-left shadow-2xl"
+        className={`flex max-h-[90vh] w-full max-w-xl flex-col text-left ${MODAL_PANEL}`}
       >
         <header className="flex items-center justify-between gap-3 border-b border-white/10 px-6 py-4">
           <h3 id={titleId} className={MODAL_TITLE}>
@@ -179,9 +179,11 @@ export function PrizesEditorModal({
                     <button
                       type="button"
                       onClick={() => remove(row.id)}
-                      aria-label={`${m.removePrize}: ${row.name || i + 1}`}
+                      aria-label={fill(m.removePrizeAriaLabel, {
+                        name: row.name || i + 1,
+                      })}
                       title={m.removePrize}
-                      className={ICON_BUTTON}
+                      className={ICON_BUTTON_DANGER}
                     >
                       <XIcon />
                     </button>

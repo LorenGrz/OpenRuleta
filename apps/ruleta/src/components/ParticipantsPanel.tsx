@@ -6,8 +6,9 @@ import { siteConfig } from "@openruleta/config";
 import { maskDoc } from "@openruleta/core";
 
 import type { Participant } from "@/lib/api";
-import { ICON_BUTTON } from "@/components/buttons";
+import { ICON_BUTTON_DANGER } from "@/components/buttons";
 import { XIcon } from "@/components/icons";
+import { fill } from "@/lib/fill";
 
 const m = siteConfig.ruleta.messages;
 const doc = siteConfig.form.docField;
@@ -150,8 +151,8 @@ export function ParticipantsPanel({
                     onClick={() => onDelete(p.id, p.name)}
                     disabled={deletingId === p.id}
                     title={m.deleteEntry}
-                    aria-label={`${m.deleteEntry}: ${p.name}`}
-                    className={ICON_BUTTON}
+                    aria-label={fill(m.deleteEntryAriaLabel, { name: p.name })}
+                    className={ICON_BUTTON_DANGER}
                   >
                     {deletingId === p.id ? "…" : <XIcon />}
                   </button>

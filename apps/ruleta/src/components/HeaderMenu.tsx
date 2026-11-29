@@ -10,6 +10,7 @@ import {
 } from "react";
 
 import { siteConfig } from "@openruleta/config";
+import { ICON_BUTTON } from "@/components/buttons";
 
 const m = siteConfig.ruleta.messages;
 const catalogMessages = siteConfig.ruleta.prizeCatalog.messages;
@@ -130,7 +131,7 @@ export function HeaderMenu(props: Props) {
         aria-label={open ? m.menuClose : m.menuOpen}
         title={m.menu}
         onClick={() => setOpen((o) => !o)}
-        className="grid h-9 w-9 place-items-center rounded-lg bg-white/10 text-white transition hover:bg-white/20"
+        className={ICON_BUTTON}
       >
         <svg
           viewBox="0 0 24 24"

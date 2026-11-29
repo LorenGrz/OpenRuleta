@@ -6,7 +6,7 @@ import { siteConfig } from "@openruleta/config";
 
 import type { WinnerNotificationState } from "@/lib/useWinnerNotification";
 import { buttonClass } from "@/components/buttons";
-import { MODAL_TITLE } from "@/components/modal";
+import { MODAL_OVERLAY, MODAL_PANEL, MODAL_TITLE } from "@/components/modal";
 
 const m = siteConfig.ruleta.messages;
 
@@ -75,7 +75,8 @@ export function EmailPreviewModal({ state, onClose, onRetry }: Props) {
   return (
     <div
       onClick={onClose}
-      className="fixed inset-0 z-[150] flex items-center justify-center bg-black/80 p-4 backdrop-blur-sm"
+      // Above the other dialogs: it opens on top of the winner modals.
+      className={`${MODAL_OVERLAY} z-[150]`}
     >
       <div
         ref={dialogRef}
@@ -84,7 +85,7 @@ export function EmailPreviewModal({ state, onClose, onRetry }: Props) {
         aria-labelledby={titleId}
         aria-describedby={simulated ? noteId : undefined}
         onClick={(e) => e.stopPropagation()}
-        className="flex max-h-[85vh] w-full max-w-lg flex-col rounded-2xl border border-white/10 bg-panel text-left shadow-2xl"
+        className={`flex max-h-[85vh] w-full max-w-lg flex-col text-left ${MODAL_PANEL}`}
       >
         <header className="flex items-center justify-between gap-3 border-b border-white/10 px-6 py-4">
           <h3 id={titleId} className={MODAL_TITLE}>

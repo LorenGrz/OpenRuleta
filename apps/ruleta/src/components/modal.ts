@@ -2,9 +2,12 @@
 // tokens (`--color-panel`, `--color-heading` in packages/ui/src/theme.css),
 // so a fork changes the palette there. Full class names so Tailwind finds them.
 
-/** Dimmed, blurred backdrop that centres the dialog. */
-export const MODAL_BACKDROP =
-  "fixed inset-0 z-[100] flex items-center justify-center bg-black/80 p-4 backdrop-blur-sm";
+/** Dimmed, blurred overlay that centres the dialog, without a stacking level. */
+export const MODAL_OVERLAY =
+  "fixed inset-0 flex items-center justify-center bg-black/80 p-4 backdrop-blur-sm";
+
+/** The usual backdrop: the overlay at the dialogs' stacking level. */
+export const MODAL_BACKDROP = `${MODAL_OVERLAY} z-[100]`;
 
 /** The dialog surface; add width, height and layout classes next to it. */
 export const MODAL_PANEL =

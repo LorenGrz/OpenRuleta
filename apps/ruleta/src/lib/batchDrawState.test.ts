@@ -190,7 +190,7 @@ test("beginConfirm: a second click while one is in flight is ignored", () => {
 });
 
 test("beginConfirm: ignored with no batch or every place empty", () => {
-  assert.deepEqual(beginConfirm(emptyBatchState(), false), {
+  assert.deepEqual(beginConfirm(emptyBatchState<Entry, Entry>(), false), {
     kind: "ignored",
   });
   assert.deepEqual(beginConfirm(onStage([null, null]), false), {

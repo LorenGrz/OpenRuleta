@@ -46,11 +46,16 @@ export function buttonClass(
     .join(" ");
 }
 
-const ICON_BASE =
-  "inline-flex h-9 w-9 flex-none items-center justify-center rounded-lg bg-white/10 text-lg font-medium leading-none text-white transition disabled:cursor-not-allowed disabled:opacity-40";
+const ICON_SHAPE =
+  "inline-flex flex-none items-center justify-center rounded-lg bg-white/10 font-medium leading-none text-white transition disabled:cursor-not-allowed disabled:opacity-40";
+
+const ICON_BASE = `${ICON_SHAPE} h-9 w-9 text-lg`;
 
 /** Square icon button (− / + steppers, menu, close icons). */
 export const ICON_BUTTON = `${ICON_BASE} hover:bg-white/20 ${FOCUS_RING}`;
+
+/** Larger square icon button, for the stage's draw bar (− / + of the count). */
+export const ICON_BUTTON_LG = `${ICON_SHAPE} h-11 w-11 text-xl hover:bg-white/20 ${FOCUS_RING}`;
 
 /** Square icon button of a destructive action (delete, remove): error tint on hover. */
 export const ICON_BUTTON_DANGER = `${ICON_BASE} hover:bg-error/20 hover:text-error ${FOCUS_RING}`;

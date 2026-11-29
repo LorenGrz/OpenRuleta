@@ -98,7 +98,10 @@ export function useBatchDraw(): BatchDraw {
       absentIds: Iterable<string>,
     ) => {
       if (inFlightRef.current) return;
-      dispatch({ type: "redraw", index, pool, absentIds });
+      // The randomness is drawn here, outside the reducer, and travels in
+      // the action as a seed.
+      const seed = Math.floor(Math.random() * 0x100000000);
+      dispatch({ type: "redraw", index, pool, absentIds, seed });
     },
     [],
   );

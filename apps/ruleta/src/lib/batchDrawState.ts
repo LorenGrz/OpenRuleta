@@ -2,7 +2,7 @@
  *  config imports; tested with node:test). `useBatchDraw` wires it to the
  *  API; `RuletaClient` uses {@link planAbsent} for "Absent → redraw". */
 
-import type { Rng } from "./draw/random.ts";
+import { createRng } from "./draw/random.ts";
 import { redrawSlot } from "./redrawSlot.ts";
 
 type Entry = { id: string };
@@ -38,7 +38,11 @@ export type BatchAction<Z, P> =
       pool: readonly P[];
       /** Absentees to leave out too (the skipped of the session). */
       absentIds: Iterable<string>;
-      rng?: Rng;
+      /**
+       * Seed of this redraw's random pick, chosen by whoever dispatches it
+       * (the reducer stays pure: same state and action, same result).
+       */
+      seed: number;
     }
   | { type: "discard" }
   | { type: "confirmStart" }
@@ -84,7 +88,7 @@ export function batchReducer<Z, P extends Entry>(
         action.index,
         action.pool,
         new Set([...action.absentIds, ...absent]),
-        action.rng,
+        createRng(action.seed),
       );
       return { ...state, batch: { ...batch, slots }, error: null, absent };
     }

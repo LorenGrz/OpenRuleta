@@ -1,7 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 
-import { createRng } from "./draw/random.ts";
 import {
   batchReducer,
   beginConfirm,
@@ -94,6 +93,7 @@ test("batchReducer: redraw replaces one place from the pool and clears the error
     index: 1,
     pool: [p("a"), p("b"), p("c"), p("z")],
     absentIds: [],
+    seed: 1,
   });
   assert.deepEqual(state.batch?.slots, [p("a"), p("z"), p("c")]);
   assert.equal(state.error, null);
@@ -106,6 +106,7 @@ test("batchReducer: redraw leaves the place empty when nobody is left", () => {
     index: 0,
     pool: [p("a"), p("b"), p("x")],
     absentIds: ["x"],
+    seed: 1,
   });
   assert.deepEqual(state.batch?.slots, [null, p("b")]);
 });
@@ -115,21 +116,20 @@ test("batchReducer: two quick redraws with stale inputs never repeat anyone", ()
   // neither knows about the other's absentee.
   const pool = ["a", "b", "c", "d", "e"].map(p);
   for (let seed = 1; seed <= 50; seed++) {
-    const rng = createRng(seed);
     let state = onStage([p("a"), p("b"), p("c")]);
     state = batchReducer(state, {
       type: "redraw",
       index: 0,
       pool,
       absentIds: [],
-      rng,
+      seed,
     });
     state = batchReducer(state, {
       type: "redraw",
       index: 1,
       pool,
       absentIds: [],
-      rng,
+      seed: seed + 1000,
     });
     const ids = filledSlots(state.batch?.slots ?? []).map((e) => e.id);
     assert.equal(new Set(ids).size, ids.length, `seed ${seed}: ${ids}`);
@@ -138,10 +138,46 @@ test("batchReducer: two quick redraws with stale inputs never repeat anyone", ()
   }
 });
 
+test("batchReducer: redraw is pure, the seed in the action decides the pick", () => {
+  const pool = ["a", "b", "c", "d", "e", "f", "g"].map(p);
+  const stage = onStage([p("a"), p("b")]);
+  const redraw = (seed: number) =>
+    batchReducer(stage, {
+      type: "redraw",
+      index: 0,
+      pool,
+      absentIds: [],
+      seed,
+    });
+
+  const original = Math.random;
+  Math.random = () => {
+    throw new Error("the reducer called Math.random");
+  };
+  try {
+    // Same state and action, same result.
+    for (let seed = 1; seed <= 20; seed++) {
+      assert.deepEqual(redraw(seed).batch?.slots, redraw(seed).batch?.slots);
+    }
+    // Different seeds reach different people.
+    const picked = new Set(
+      Array.from({ length: 50 }, (_, i) => redraw(i + 1).batch?.slots[0]?.id),
+    );
+    assert.ok(picked.size > 1);
+  } finally {
+    Math.random = original;
+  }
+});
+
 test("batchReducer: redraw ignores confirming, no batch, empty places and bad indexes", () => {
   const state = onStage([p("a"), null]);
   const confirming = batchReducer(state, { type: "confirmStart" });
-  const redraw = { type: "redraw", pool: [p("z")], absentIds: [] } as const;
+  const redraw = {
+    type: "redraw",
+    pool: [p("z")],
+    absentIds: [],
+    seed: 1,
+  } as const;
   assert.equal(batchReducer(confirming, { ...redraw, index: 0 }), confirming);
   const empty = emptyBatchState<Entry, Entry>();
   assert.equal(batchReducer(empty, { ...redraw, index: 0 }), empty);
@@ -156,6 +192,7 @@ test("batchReducer: open, discard and success forget the absentees", () => {
     index: 0,
     pool: [p("z")],
     absentIds: [],
+    seed: 1,
   });
   assert.deepEqual(redrawn.absent, ["a"]);
   assert.deepEqual(batchReducer(redrawn, { type: "discard" }).absent, []);

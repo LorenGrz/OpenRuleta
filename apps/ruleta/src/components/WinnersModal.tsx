@@ -7,7 +7,8 @@ import { siteConfig } from "@openruleta/config";
 import type { Participant, Prize } from "@/lib/api";
 import { groupWinnersByPrize, type PrizeGroup } from "@/lib/winnersByPrize";
 import { fill } from "@/lib/fill";
-import { buttonClass } from "@/components/buttons";
+import { buttonClass, ICON_BUTTON } from "@/components/buttons";
+import { XIcon } from "@/components/icons";
 
 const m = siteConfig.ruleta.messages;
 const g = siteConfig.ruleta.winnersByPrize;
@@ -84,7 +85,7 @@ function WinnerRow({
             onClick={() => onEditPrize(w.id, w.name, w.prize)}
             disabled={busy}
             title={m.prizeLabel}
-            className="mt-1 rounded-full bg-white/10 px-2 py-0.5 text-[11px] text-white/70 transition hover:bg-white/20 hover:text-white disabled:opacity-40"
+            className={`mt-1 ${buttonClass("secondary", "sm")}`}
           >
             {w.prize ?? m.addPrize}
           </button>
@@ -122,9 +123,9 @@ function WinnerRow({
         disabled={busy}
         title={m.undoWinner}
         aria-label={`${m.undoWinner}: ${w.name}`}
-        className="flex-none text-white/40 transition hover:text-white disabled:opacity-40"
+        className={ICON_BUTTON}
       >
-        ✕
+        <XIcon />
       </button>
     </li>
   );

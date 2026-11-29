@@ -6,6 +6,8 @@ import { siteConfig } from "@openruleta/config";
 import { maskDoc } from "@openruleta/core";
 
 import type { Participant } from "@/lib/api";
+import { ICON_BUTTON } from "@/components/buttons";
+import { XIcon } from "@/components/icons";
 
 const m = siteConfig.ruleta.messages;
 const doc = siteConfig.form.docField;
@@ -149,9 +151,9 @@ export function ParticipantsPanel({
                     disabled={deletingId === p.id}
                     title={m.deleteEntry}
                     aria-label={`${m.deleteEntry}: ${p.name}`}
-                    className="grid h-6 w-6 place-items-center rounded-md text-white/30 transition hover:bg-error/20 hover:text-error disabled:opacity-40"
+                    className={ICON_BUTTON}
                   >
-                    {deletingId === p.id ? "…" : "✕"}
+                    {deletingId === p.id ? "…" : <XIcon />}
                   </button>
                 </div>
               </div>

@@ -7,8 +7,8 @@ import { siteConfig } from "@openruleta/config";
 import { maskDoc } from "@openruleta/core";
 
 import type { Participant } from "@/lib/api";
-import { buttonClass } from "@/components/buttons";
-import { FOCUS_RING } from "@/components/focusRing";
+import { buttonClass, ICON_BUTTON } from "@/components/buttons";
+import { XIcon } from "@/components/icons";
 
 const m = siteConfig.ruleta.messages;
 const doc = siteConfig.form.docField;
@@ -92,19 +92,9 @@ export function WinnerModal({
             disabled={busy}
             aria-label={m.cancelDraw}
             title={m.cancelDraw}
-            className={`absolute right-3 top-3 flex h-9 w-9 items-center justify-center rounded-full text-white/50 transition hover:bg-white/10 hover:text-white disabled:opacity-40 ${FOCUS_RING}`}
+            className={`absolute right-3 top-3 ${ICON_BUTTON}`}
           >
-            <svg
-              aria-hidden
-              viewBox="0 0 16 16"
-              className="h-4 w-4"
-              fill="none"
-              stroke="currentColor"
-              strokeWidth="2"
-              strokeLinecap="round"
-            >
-              <path d="M3.5 3.5l9 9M12.5 3.5l-9 9" />
-            </svg>
+            <XIcon />
           </button>
         )}
         <h3 className="text-sm font-semibold uppercase tracking-[0.2em] text-[#abc7ff]">

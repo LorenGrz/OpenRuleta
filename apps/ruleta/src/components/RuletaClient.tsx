@@ -549,7 +549,7 @@ export function RuletaClient({ skipIds, setSkipIds }: Props) {
           />
           <button
             onClick={() => setShowQr(true)}
-            className="whitespace-nowrap rounded-lg bg-white/10 px-4 py-2 text-sm font-semibold text-white transition hover:bg-white/20"
+            className={`whitespace-nowrap ${buttonClass("secondary")}`}
           >
             {m.showQr}
           </button>

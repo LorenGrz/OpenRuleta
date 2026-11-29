@@ -19,7 +19,8 @@ import {
 import { useDialog } from "./useDialog";
 import { FOCUS_RING } from "@/components/focusRing";
 import { fill } from "@/lib/fill";
-import { buttonClass } from "@/components/buttons";
+import { buttonClass, ICON_BUTTON } from "@/components/buttons";
+import { XIcon } from "@/components/icons";
 
 const m = siteConfig.ruleta.prizeWheel.messages;
 
@@ -182,19 +183,9 @@ export function PrizesEditorModal({
                       onClick={() => remove(row.id)}
                       aria-label={`${m.removePrize}: ${row.name || i + 1}`}
                       title={m.removePrize}
-                      className={`grid h-9 w-9 flex-none place-items-center rounded-lg bg-white/10 text-white/70 transition hover:bg-error/20 hover:text-error ${FOCUS_RING}`}
+                      className={ICON_BUTTON}
                     >
-                      <svg
-                        aria-hidden
-                        viewBox="0 0 16 16"
-                        className="h-4 w-4"
-                        fill="none"
-                        stroke="currentColor"
-                        strokeWidth="2"
-                        strokeLinecap="round"
-                      >
-                        <path d="M3.5 3.5l9 9M12.5 3.5l-9 9" />
-                      </svg>
+                      <XIcon />
                     </button>
                   </div>
                   {errors.length > 0 && (

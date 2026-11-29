@@ -7,6 +7,7 @@ import { siteConfig } from "@openruleta/config";
 import { maskDoc } from "@openruleta/core";
 
 import type { Participant } from "@/lib/api";
+import { buttonClass } from "@/components/buttons";
 import { FOCUS_RING } from "@/components/focusRing";
 
 const m = siteConfig.ruleta.messages;
@@ -106,7 +107,6 @@ export function WinnerModal({
             </svg>
           </button>
         )}
-        <span className="mb-3 block text-4xl">🎉</span>
         <h3 className="text-sm font-semibold uppercase tracking-[0.2em] text-[#abc7ff]">
           {m.winnerHeading}
         </h3>
@@ -124,7 +124,7 @@ export function WinnerModal({
               {m.winnerConfirmed}
             </p>
             {winner.prize && (
-              <p className="text-sm text-white/80">🎁 {winner.prize}</p>
+              <p className="text-sm text-white/80">{winner.prize}</p>
             )}
             {winner.notifiedAt && (
               <p className="text-xs text-white/50">
@@ -144,7 +144,7 @@ export function WinnerModal({
                   onClick={onNotify}
                   autoFocus
                   disabled={!winner.prize}
-                  className={`w-full rounded-lg bg-primary py-3 font-semibold text-white transition hover:bg-primary-hover disabled:cursor-not-allowed disabled:opacity-50 ${FOCUS_RING}`}
+                  className={buttonClass("primary", "lg", { block: true })}
                 >
                   {winner.notifiedAt ? m.resendEmail : m.notifyByEmail}
                 </button>
@@ -159,7 +159,7 @@ export function WinnerModal({
             {onClose && (
               <button
                 onClick={onClose}
-                className={`w-full rounded-lg border border-white/20 py-3 font-semibold text-white/80 transition hover:bg-white/5 ${FOCUS_RING}`}
+                className={buttonClass("secondary", "lg", { block: true })}
               >
                 {m.done}
               </button>
@@ -187,14 +187,14 @@ export function WinnerModal({
               <button
                 onClick={() => onConfirm(prize)}
                 disabled={busy}
-                className="w-full rounded-lg bg-primary py-3 font-semibold text-white transition hover:bg-primary-hover disabled:opacity-50"
+                className={buttonClass("primary", "lg", { block: true })}
               >
                 {busy ? m.saving : m.confirmWinner}
               </button>
               <button
                 onClick={onSpinAgain}
                 disabled={busy}
-                className="w-full rounded-lg border border-white/20 py-3 font-semibold text-white/80 transition hover:bg-white/5 disabled:opacity-50"
+                className={buttonClass("secondary", "lg", { block: true })}
               >
                 {m.spinAgain}
               </button>
@@ -202,7 +202,7 @@ export function WinnerModal({
                 <button
                   onClick={onCancel}
                   disabled={busy}
-                  className="mx-auto text-sm text-white/50 underline transition hover:text-white disabled:opacity-40"
+                  className={`mx-auto ${buttonClass("ghost")}`}
                 >
                   {m.cancelDraw}
                 </button>

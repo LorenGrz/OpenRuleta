@@ -60,12 +60,8 @@ export function ParticipantsPanel({
     <aside className="flex h-full w-full flex-col border-l border-white/10 bg-[#0a0a0a]">
       <div className="border-b border-white/10 p-5">
         <div className="mb-3 flex items-center justify-between">
-          <h2 className="flex items-center gap-2 text-base font-semibold text-white">
+          <h2 className="text-base font-semibold text-white">
             {m.participantsHeading.replace("{n}", String(participants.length))}
-            <span className="relative flex h-2 w-2">
-              <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-green-400 opacity-75" />
-              <span className="relative inline-flex h-2 w-2 rounded-full bg-green-500" />
-            </span>
           </h2>
           <span className="text-[11px] text-white/40">
             {m.inPlay.replace("{n}", String(active))}

@@ -83,9 +83,12 @@ type-checked. What lives here:
   `{ name, sponsor, quantity, logoUrl }` (`sponsor` / `logoUrl` nullable),
   fictitious, loaded only by `pnpm mock:seed` into the mock store; a fresh
   mock store and a real database start with an empty catalog. `messages.*`:
-  menu item, modal, units left (`{remaining}` / `{quantity}`), client
-  validation (`{max}` / `{n}`) and the `route*` error bodies of `/api/prizes`
-  and `/api/winners/batch`. Limits (80-character name and sponsor, quantity
+  menu item, modal, units left (`{remaining}` / `{quantity}`), the logo
+  picker (`logoNone`, `logoEmpty`, `logoLoadFailed`), client validation
+  (`{max}` / `{n}`) and the `route*` error bodies of `/api/prizes`,
+  `/api/winners/batch` and `/api/logos`. The logo is picked from the images
+  in `apps/ruleta/public/logos/` (listed by the read-only `GET /api/logos`;
+  plain image file names only, see `apps/ruleta/src/lib/logos.ts`). Limits (80-character name and sponsor, quantity
   1-10,000, logo path of up to 300 characters starting with `/` under the
   ruleta's `public/`) live in `apps/ruleta/src/lib/prizeCatalog.ts`; the
   length limits come from `packages/core/src/prize-rules.ts` and match the
@@ -93,9 +96,9 @@ type-checked. What lives here:
 - `ruleta.batchDraw.messages.*` — the batch draw (only shown when the
   catalog has prizes). Draw bar: `prizeLabel`, `freeOption` (the
   single-winner, free-text-prize draw), `prizeOption` (`{name}` / `{left}`),
-  `soldOutOption` (`{name}`), `countLabel`, `countHint` (`{max}`). Reveal:
-  `revealHeading` (`{prize}` / `{n}`), `revealHeadingOne` (`{prize}`),
-  `revealHint`, `cardAriaLabel` (`{n}` / `{total}`), `absentRedraw`,
+  `soldOutOption` (`{name}`), `countLabel` (also names its − / + buttons).
+  Reveal: `revealHeading` (`{prize}` / `{n}`), `revealHeadingOne`
+  (`{prize}`), `cardAriaLabel` (`{n}` / `{total}`), `absentRedraw`,
   `absentRedrawAriaLabel` (`{name}`), `emptySlot` (a place left empty when
   nobody is left to redraw), `confirmAll`, `confirming`, `cancel`. Confirm
   errors: `errorOutOfStock`, `errorAlreadyWon`, `errorConfirmFailed` (any
@@ -122,7 +125,8 @@ type-checked. What lives here:
   unless the ruleta has `SMTP_USER` + `SMTP_PASS` (see the env table); then it
   goes out over SMTP from that account, keeping `from`'s display name.
 - `ruleta.messages.*` — every string the wheel renders, incl. `confirm()` dialogs
-  with `{name}` / `{n}` placeholders.
+  with `{name}` / `{n}` placeholders and `stepperDecrease` / `stepperIncrease`
+  (`{label}`: the − / + buttons of number inputs).
 - `sponsors[]` / `collaborators[]` — `{ name, src?, tier? }`. `src` is a path into
   `public/` (see §3); omit `src` for a name-only card.
 

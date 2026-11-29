@@ -15,6 +15,7 @@ import {
 import { importRules } from "@/lib/importRules";
 import { FOCUS_RING } from "@/components/focusRing";
 import { fill } from "@/lib/fill";
+import { buttonClass } from "@/components/buttons";
 
 const m = siteConfig.ruleta.messages;
 const csv = siteConfig.ruleta.csv;
@@ -176,7 +177,7 @@ export function ImportCsvModal({ onClose, onImport }: Props) {
           <button
             onClick={onClose}
             disabled={importing}
-            className={`rounded-lg bg-white/10 px-3 py-1.5 text-xs font-medium text-white/80 transition hover:bg-white/20 disabled:opacity-40 ${FOCUS_RING}`}
+            className={buttonClass("secondary", "sm")}
           >
             {m.close}
           </button>
@@ -206,7 +207,7 @@ export function ImportCsvModal({ onClose, onImport }: Props) {
             <button
               type="button"
               onClick={downloadTemplate}
-              className={`mt-2 text-xs text-white/70 underline transition hover:text-white ${FOCUS_RING}`}
+              className={`mt-3 ${buttonClass("secondary", "sm")}`}
             >
               {m.importDownloadTemplate}
             </button>
@@ -289,7 +290,7 @@ export function ImportCsvModal({ onClose, onImport }: Props) {
           <button
             onClick={runImport}
             disabled={!canImport}
-            className={`rounded-lg bg-primary px-4 py-2 text-sm font-semibold text-white transition hover:bg-primary-hover disabled:cursor-not-allowed disabled:opacity-40 ${FOCUS_RING}`}
+            className={buttonClass("primary")}
           >
             {importing
               ? m.importing

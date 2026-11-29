@@ -5,7 +5,7 @@ import { useEffect, useId, useRef } from "react";
 import { siteConfig } from "@openruleta/config";
 
 import type { WinnerNotificationState } from "@/lib/useWinnerNotification";
-import { FOCUS_RING } from "@/components/focusRing";
+import { buttonClass } from "@/components/buttons";
 
 const m = siteConfig.ruleta.messages;
 
@@ -95,7 +95,7 @@ export function EmailPreviewModal({ state, onClose, onRetry }: Props) {
           <button
             ref={closeRef}
             onClick={onClose}
-            className={`rounded-lg bg-white/10 px-3 py-1.5 text-xs font-medium text-white/80 transition hover:bg-white/20 ${FOCUS_RING}`}
+            className={buttonClass("secondary", "sm")}
           >
             {m.close}
           </button>
@@ -158,7 +158,7 @@ export function EmailPreviewModal({ state, onClose, onRetry }: Props) {
               </p>
               <button
                 onClick={onRetry}
-                className={`flex-none rounded-lg bg-primary px-3 py-1.5 text-xs font-semibold text-white transition hover:bg-primary-hover ${FOCUS_RING}`}
+                className={`flex-none ${buttonClass("primary", "sm")}`}
               >
                 {m.retry}
               </button>

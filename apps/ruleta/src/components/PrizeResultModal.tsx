@@ -6,6 +6,7 @@ import confetti from "canvas-confetti";
 import { siteConfig } from "@openruleta/config";
 
 import { useDialog } from "./useDialog";
+import { buttonClass } from "@/components/buttons";
 
 const m = siteConfig.ruleta.prizeWheel.messages;
 const confettiColors = siteConfig.ruleta.confettiColors;
@@ -75,7 +76,7 @@ export function PrizeResultModal({ prize, reducedMotion, onClose }: Props) {
         <button
           ref={closeRef}
           onClick={onClose}
-          className="w-full rounded-lg bg-primary py-3 font-semibold text-white transition hover:bg-primary-hover focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white"
+          className={buttonClass("primary", "lg", { block: true })}
         >
           {m.resultClose}
         </button>

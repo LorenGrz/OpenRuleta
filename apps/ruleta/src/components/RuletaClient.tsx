@@ -3,6 +3,7 @@
 import {
   useCallback,
   useEffect,
+  useId,
   useMemo,
   useRef,
   useState,
@@ -59,6 +60,9 @@ import {
   type Prize,
 } from "@/lib/api";
 import { fill } from "@/lib/fill";
+import { buttonClass } from "@/components/buttons";
+import { FOCUS_RING } from "@/components/focusRing";
+import { NumberStepper } from "@/components/NumberStepper";
 
 const POLL_MS = 5000;
 const m = siteConfig.ruleta.messages;
@@ -169,6 +173,7 @@ export function RuletaClient({ skipIds, setSkipIds }: Props) {
   // is null and the single-winner draw below is unchanged.
   const batchDraw = useBatchDraw();
   const batchSetup = useBatchSetup(prizeCatalog.prizes, activePool.length);
+  const countInputId = useId();
   const batchOpen = batchDraw.batch !== null;
   // A drawn result (one winner or a batch) is waiting on the operator.
   const awaitingConfirm = modalWinner !== null || batchOpen;
@@ -613,7 +618,7 @@ export function RuletaClient({ skipIds, setSkipIds }: Props) {
                     <select
                       value={batchSetup.selectValue}
                       onChange={(e) => batchSetup.selectPrize(e.target.value)}
-                      className="max-w-[min(22rem,80vw)] rounded-lg border border-white/15 bg-ink px-3 py-2 text-sm text-white outline-none transition focus:border-primary focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-tint"
+                      className={`h-9 max-w-[min(22rem,80vw)] rounded-lg border border-white/15 bg-[#151515] px-3 text-sm text-white outline-none transition focus:border-primary ${FOCUS_RING}`}
                     >
                       {prizeCatalog.prizes.map((p) => (
                         <option
@@ -633,30 +638,24 @@ export function RuletaClient({ skipIds, setSkipIds }: Props) {
                     </select>
                   </label>
                   {batchSetup.prize && (
-                    <label className="flex flex-col gap-1 text-left">
-                      <span className="text-xs font-medium text-white/60">
-                        {bm.countLabel}{" "}
-                        <span className="text-white/40">
-                          {fill(bm.countHint, {
-                            max: String(batchSetup.max),
-                          })}
-                        </span>
-                      </span>
-                      <input
-                        type="number"
-                        inputMode="numeric"
+                    <div className="flex flex-col gap-1 text-left">
+                      <label
+                        htmlFor={countInputId}
+                        className="text-xs font-medium text-white/60"
+                      >
+                        {bm.countLabel}
+                      </label>
+                      <NumberStepper
+                        id={countInputId}
+                        value={batchSetup.countValue}
+                        onChange={batchSetup.setCountValue}
+                        onBlur={batchSetup.normalizeCount}
                         min={1}
                         max={batchSetup.max}
-                        step={1}
-                        value={batchSetup.countValue}
-                        onChange={(e) =>
-                          batchSetup.setCountValue(e.target.value)
-                        }
-                        onBlur={batchSetup.normalizeCount}
-                        aria-invalid={batchSetup.count === null}
-                        className="w-24 rounded-lg border border-white/15 bg-ink px-3 py-2 text-sm tabular-nums text-white outline-none transition focus:border-primary aria-[invalid=true]:border-error focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-tint"
+                        label={bm.countLabel}
+                        invalid={batchSetup.count === null}
                       />
-                    </label>
+                    </div>
                   )}
                 </fieldset>
               )}
@@ -674,7 +673,7 @@ export function RuletaClient({ skipIds, setSkipIds }: Props) {
                   {winners.length > 0 && (
                     <button
                       onClick={() => setShowWinners(true)}
-                      className="rounded-lg bg-white/10 px-4 py-2 text-sm font-medium text-white/90 transition hover:bg-white/20"
+                      className={buttonClass("secondary")}
                     >
                       {fill(m.viewWinners, { n: String(winners.length) })}
                     </button>
@@ -683,7 +682,7 @@ export function RuletaClient({ skipIds, setSkipIds }: Props) {
                   <button
                     onClick={resetRound}
                     disabled={busy}
-                    className="text-sm text-white/50 underline transition hover:text-white disabled:opacity-40"
+                    className={buttonClass("ghost")}
                   >
                     {m.resetDraw}
                   </button>

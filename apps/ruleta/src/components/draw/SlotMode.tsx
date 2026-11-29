@@ -175,7 +175,6 @@ export function SlotMode({
         className="pointer-events-none absolute right-0 h-[calc(var(--row)*0.6)] w-[calc(var(--row)*0.5)]"
         style={{
           top: `calc(var(--row) * ${SIDE_ROWS + 0.2})`,
-          filter: `drop-shadow(0 0 6px ${accent})`,
         }}
       >
         <path d="M20 0 L0 12 L20 24 Z" fill={accent} />

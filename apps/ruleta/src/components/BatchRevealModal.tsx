@@ -10,7 +10,7 @@ import type { Participant, Prize } from "@/lib/api";
 import { BatchRevealCard } from "./BatchRevealCard";
 import { filledSlots } from "./useBatchDraw";
 import { useDialog } from "./useDialog";
-import { FOCUS_RING_TINT } from "@/components/focusRing";
+import { buttonClass } from "@/components/buttons";
 import { fill } from "@/lib/fill";
 
 const m = siteConfig.ruleta.batchDraw.messages;
@@ -20,12 +20,23 @@ const confettiColors = siteConfig.ruleta.confettiColors;
 const STAGGER_MS = 80;
 const MAX_STAGGERED = 12;
 
-/** The dialog grows with the batch: one card stays compact, four fill a row. */
-function widthClass(n: number): string {
-  if (n <= 1) return "max-w-md";
-  if (n === 2) return "max-w-2xl";
-  if (n === 3) return "max-w-4xl";
-  return "max-w-6xl";
+/**
+ * Width and grid of the dialog by number of places, for a projector: one
+ * card stays compact, 2 and 4 sit in two columns, 3, 5 and 6 in three.
+ * Full class names so Tailwind finds them.
+ */
+function layout(n: number): { width: string; grid: string } {
+  if (n <= 1) return { width: "max-w-md", grid: "grid-cols-1" };
+  if (n === 2 || n === 4) {
+    return { width: "max-w-3xl", grid: "grid-cols-1 sm:grid-cols-2" };
+  }
+  if (n === 3) {
+    return { width: "max-w-5xl", grid: "grid-cols-1 sm:grid-cols-3" };
+  }
+  return {
+    width: "max-w-5xl",
+    grid: "grid-cols-1 sm:grid-cols-2 lg:grid-cols-3",
+  };
 }
 
 type Props = {
@@ -40,7 +51,7 @@ type Props = {
   error: string | null;
   reducedMotion: boolean;
   onConfirm: () => void;
-  /** "Absent → redraw" on the place at this index. */
+  /** "Redraw" (the winner is absent) on the place at this index. */
   onAbsent: (index: number) => void;
   /** Discards the batch: nobody wins. Also on Escape. */
   onCancel: () => void;
@@ -49,7 +60,7 @@ type Props = {
 /**
  * Reveal of a batch draw: one ticket per winner, dealt in one after another,
  * then "Confirm all" (one atomic call) or cancel. Each ticket can be redrawn
- * ("Absent → redraw"); only the replaced one animates again.
+ * when its winner is absent; only the replaced one animates again.
  */
 export function BatchRevealModal({
   prize,
@@ -66,7 +77,6 @@ export function BatchRevealModal({
     () => new Set(filledSlots(slots).map((p) => p.id)),
   );
   const titleId = useId();
-  const hintId = useId();
   const dialogRef = useRef<HTMLDivElement>(null);
   const confirmRef = useRef<HTMLButtonElement>(null);
 
@@ -104,6 +114,7 @@ export function BatchRevealModal({
   }, [reducedMotion]);
 
   const places = slots.length;
+  const { width, grid } = layout(places);
   const n = filledSlots(slots).length;
   const heading =
     n === 1
@@ -117,24 +128,20 @@ export function BatchRevealModal({
         role="dialog"
         aria-modal="true"
         aria-labelledby={titleId}
-        aria-describedby={hintId}
         aria-busy={confirming}
-        className={`flex max-h-[92vh] w-full ${widthClass(places)} flex-col rounded-2xl border border-white/10 bg-ink text-white shadow-2xl`}
+        className={`flex max-h-[92vh] w-full ${width} flex-col rounded-2xl border border-white/10 bg-[#1b1b1b] text-white shadow-2xl`}
       >
         <header className="border-b border-white/10 px-6 py-4 text-center">
           <h3
             id={titleId}
-            className="break-words text-xl font-semibold text-tint lg:text-2xl"
+            className="text-sm font-semibold uppercase tracking-[0.2em] text-[#abc7ff] [overflow-wrap:anywhere]"
           >
             {heading}
           </h3>
-          <p id={hintId} className="mt-1 text-sm text-white/50">
-            {m.revealHint}
-          </p>
         </header>
 
         <div className="flex-1 overflow-y-auto px-6 py-6">
-          <ol className="flex flex-wrap justify-center gap-4">
+          <ol className={`grid gap-4 ${grid}`}>
             {slots.map((participant, i) => {
               const redrawn =
                 participant === null || !dealtIds.has(participant.id);
@@ -161,7 +168,7 @@ export function BatchRevealModal({
           </ol>
         </div>
 
-        <footer className="flex flex-col gap-3 border-t border-white/10 px-6 py-4 sm:flex-row sm:items-center sm:justify-end">
+        <footer className="flex flex-col gap-2 border-t border-white/10 px-6 py-4 sm:flex-row sm:items-center sm:justify-end">
           {error && (
             <p role="alert" className="text-sm text-error sm:mr-auto">
               {error}
@@ -171,7 +178,7 @@ export function BatchRevealModal({
             type="button"
             onClick={requestCancel}
             disabled={confirming}
-            className={`rounded-lg px-4 py-3 text-sm font-medium text-white/70 transition hover:text-white disabled:opacity-40 ${FOCUS_RING_TINT}`}
+            className={buttonClass("ghost", "lg")}
           >
             {m.cancel}
           </button>
@@ -180,7 +187,7 @@ export function BatchRevealModal({
             type="button"
             onClick={onConfirm}
             disabled={confirming || n === 0}
-            className={`rounded-lg bg-primary px-6 py-3 font-semibold text-white transition hover:bg-primary-hover disabled:cursor-not-allowed disabled:opacity-50 ${FOCUS_RING_TINT}`}
+            className={buttonClass("primary", "lg")}
           >
             {confirming ? m.confirming : m.confirmAll}
           </button>

@@ -207,7 +207,8 @@ the catalog lives in the database and its winners are participants.
 
 1. **Load the prizes.** "Prizes" in the wheel's header menu opens the catalog:
    add a prize with a name, an optional sponsor, a quantity and an optional
-   logo (a path to a file in `apps/ruleta/public/`, e.g. `/logos/acme.svg`).
+   logo, picked with one click from the images in `apps/ruleta/public/logos/`
+   (drop the sponsors' logos there first).
    Each row shows the units left. Prizes are stored in Supabase
    (`public.prizes`), so one that arrives at the last minute needs no code
    change or restart. A prize with winners cannot be deleted, and its quantity
@@ -216,13 +217,13 @@ the catalog lives in the database and its winners are participants.
    prize selector and a "Winners" number. By default it picks the first prize
    with units left and N = all its units left (never more than the people
    still in the pool); lower N to draw in rounds. A prize with nothing left
-   can't be picked. "No prize from the list" keeps the classic single-winner
-   draw with a typed prize.
+   can't be picked. "Other prize" keeps the classic single-winner draw with a
+   typed prize.
 3. **Spin.** The active draw mode (wheel, slot, grid or plinko) animates once,
    landing on the first winner, and then a reveal shows one card per winner:
    name, masked document, prize, sponsor and logo.
-4. **Absent → redraw.** If a winner is not there, the button on their card
-   draws someone else for that place only. The redraw never picks someone
+4. **Redraw an absent winner.** If a winner is not there, **Redraw** on their
+   card draws someone else for that place only. The redraw never picks someone
    already in this draw, a past winner or anyone marked absent. When nobody is
    left, the place stays empty and the rest can still be confirmed.
 5. **Confirm all.** One click gives the prize to everyone on the cards, all or

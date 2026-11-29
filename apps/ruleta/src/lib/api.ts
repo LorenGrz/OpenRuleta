@@ -245,6 +245,17 @@ async function catalogRequest<T>(
   return (await res.json()) as T;
 }
 
+/** Logo URLs offered by the catalog's logo picker (`public/logos/`). */
+export async function fetchLogos(signal?: AbortSignal): Promise<string[]> {
+  const data = await catalogRequest<{ logos: string[] }>(
+    "GET",
+    "/api/logos",
+    undefined,
+    signal,
+  );
+  return data.logos;
+}
+
 /** The whole catalog in display order, with `remaining` per prize. */
 export async function fetchPrizes(signal?: AbortSignal): Promise<Prize[]> {
   const data = await catalogRequest<{ prizes: Prize[] }>(

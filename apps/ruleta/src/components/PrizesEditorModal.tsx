@@ -19,6 +19,7 @@ import {
 import { useDialog } from "./useDialog";
 import { FOCUS_RING } from "@/components/focusRing";
 import { fill } from "@/lib/fill";
+import { buttonClass } from "@/components/buttons";
 
 const m = siteConfig.ruleta.prizeWheel.messages;
 
@@ -116,10 +117,7 @@ export function PrizesEditorModal({
           >
             {m.editorHeading}
           </h3>
-          <button
-            onClick={onClose}
-            className={`rounded-lg bg-white/10 px-3 py-1.5 text-xs font-medium text-white/80 transition hover:bg-white/20 ${FOCUS_RING}`}
-          >
+          <button onClick={onClose} className={buttonClass("secondary", "sm")}>
             {m.cancel}
           </button>
         </header>
@@ -228,14 +226,14 @@ export function PrizesEditorModal({
               type="button"
               onClick={add}
               disabled={draft.length >= MAX_PRIZES}
-              className={`rounded-lg bg-white/10 px-3 py-1.5 text-sm font-medium text-white transition hover:bg-white/20 disabled:cursor-not-allowed disabled:opacity-40 ${FOCUS_RING}`}
+              className={buttonClass("secondary")}
             >
               {m.addPrize} ({draft.length}/{MAX_PRIZES})
             </button>
             <button
               type="button"
               onClick={restore}
-              className={`text-sm text-white/60 underline transition hover:text-white ${FOCUS_RING}`}
+              className={buttonClass("ghost")}
             >
               {m.restoreDefaults}
             </button>
@@ -246,7 +244,7 @@ export function PrizesEditorModal({
           <button
             onClick={save}
             disabled={validation.prizes === null}
-            className={`rounded-lg bg-primary px-4 py-2 text-sm font-semibold text-white transition hover:bg-primary-hover disabled:cursor-not-allowed disabled:opacity-40 ${FOCUS_RING}`}
+            className={buttonClass("primary")}
           >
             {m.save}
           </button>

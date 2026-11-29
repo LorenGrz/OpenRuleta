@@ -72,9 +72,18 @@ See AGENTS.md for detected commands.
   real Supabase project, and the multi-prize UI has not been checked in a
   browser (see `docs/plans/HANDOFF.md`).
 - Shared wheel helpers: `lib/fill.ts` (config `{key}` placeholders),
-  `components/focusRing.ts` (`FOCUS_RING`, `FOCUS_RING_TINT`), `lib/http.ts`
-  (`isJson` for the JSON-only write routes). Catalog length limits and
-  `cleanOptional` live once in core `prize-rules.ts`.
+  `components/focusRing.ts` (`FOCUS_RING`), `lib/http.ts` (`isJson` for the
+  JSON-only write routes). Catalog length limits and `cleanOptional` live once
+  in core `prize-rules.ts`.
+- One button family: `buttonClass(variant, size)` in `components/buttons.ts`
+  (primary, secondary, ghost, danger; sm, md, lg) plus `ICON_BUTTON`; only the
+  big "Spin" pills keep their own style. Number inputs use `NumberStepper`
+  (text input, numeric keyboard, − / +, no native spinner; rules in
+  `lib/stepper.ts`). Modals share the existing shell (`bg-[#1b1b1b]`, small
+  caps `text-[#abc7ff]` title).
+- Logo picker: `LogoPicker` in the catalog form lists `public/logos/` through
+  the read-only `GET /api/logos` (`lib/logos.ts` keeps plain image names,
+  sorted); `logoUrl` stays the saved path.
 - Draw modes receive `DrawEntry[]` (`{ id, name }`); `Wheel` takes optional
   `fills`, `fullLabels` and `maxWidthClassName`.
 

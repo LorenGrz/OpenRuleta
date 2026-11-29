@@ -25,12 +25,12 @@ from the **same Supabase project** and draws winners.
 - **View winners** modal: full list (grouped by catalog prize once one has
   winners), CSV export (with `prize` and `sponsor` columns), edit prize, undo.
 - **Prizes** (header menu): a catalog of prizes with quantities, stored in the
-  database (`public.prizes`). Add, edit (name, sponsor, quantity, logo path)
-  and delete, with "X / Y" units left per prize. A prize with winners cannot be
+  database (`public.prizes`). Add, edit (name, sponsor, quantity, and a logo
+  picked from `public/logos/`) and delete, with the units left per prize. A prize with winners cannot be
   deleted, nor its quantity lowered below the units given out. With no prizes
   the draw works as before.
 - **Batch draw** (catalog not empty): pick a prize and N in the draw bar, spin
-  once, then a card per winner with **Absent → redraw** and one atomic
+  once, then a card per winner with **Redraw** (for an absent winner) and one atomic
   **Confirm all**. Operator flow: the repo root `README.md` → **Prize catalog
   and batch draw**; decision:
   [ADR 0004](../../docs/decisions/0004-prize-catalog-batch-draw.md).
@@ -63,6 +63,7 @@ from the **same Supabase project** and draws winners.
 | `POST`   | `/api/prizes { name, sponsor?, quantity, logoUrl? }` | Add a prize                                                                 |
 | `PATCH`  | `/api/prizes { id, ...fields }`                      | Edit a prize (409 if quantity < units given out)                            |
 | `DELETE` | `/api/prizes { id }`                                 | Delete a prize (409 if it has winners)                                      |
+| `GET`    | `/api/logos`                                         | Images in `public/logos/` for the logo picker (read-only)                   |
 | `POST`   | `/api/winners/batch { prizeId, participantIds }`     | Confirm N winners of one prize, all or nothing (contract in the route file) |
 
 ## Env (`.env.local` in this directory)

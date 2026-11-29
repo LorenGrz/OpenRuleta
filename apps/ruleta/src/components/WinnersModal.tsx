@@ -6,8 +6,8 @@ import { siteConfig } from "@openruleta/config";
 
 import type { Participant, Prize } from "@/lib/api";
 import { groupWinnersByPrize, type PrizeGroup } from "@/lib/winnersByPrize";
-import { FOCUS_RING } from "@/components/focusRing";
 import { fill } from "@/lib/fill";
+import { buttonClass } from "@/components/buttons";
 
 const m = siteConfig.ruleta.messages;
 const g = siteConfig.ruleta.winnersByPrize;
@@ -86,12 +86,12 @@ function WinnerRow({
             title={m.prizeLabel}
             className="mt-1 rounded-full bg-white/10 px-2 py-0.5 text-[11px] text-white/70 transition hover:bg-white/20 hover:text-white disabled:opacity-40"
           >
-            {w.prize ? `🎁 ${w.prize}` : m.addPrize}
+            {w.prize ?? m.addPrize}
           </button>
         )}
         {prizeChip === "static" && w.prize !== null && (
           <span className="mt-1 inline-block rounded-full bg-white/10 px-2 py-0.5 text-[11px] text-white/70">
-            {`🎁 ${w.prize}`}
+            {w.prize}
           </span>
         )}
         {w.notifiedAt && (
@@ -112,9 +112,8 @@ function WinnerRow({
           // and adds the winner, so list buttons are distinguishable.
           aria-label={notifyLabel(w)}
           title={notifyLabel(w)}
-          className={`flex-none rounded-lg bg-white/10 px-2.5 py-1.5 text-[11px] font-medium text-white/80 transition hover:bg-white/20 hover:text-white disabled:opacity-40 ${FOCUS_RING}`}
+          className={`flex-none ${buttonClass("secondary", "sm")}`}
         >
-          <span aria-hidden="true">✉ </span>
           {notifyAction(w)}
         </button>
       )}
@@ -122,6 +121,7 @@ function WinnerRow({
         onClick={() => onUndo(w.id)}
         disabled={busy}
         title={m.undoWinner}
+        aria-label={`${m.undoWinner}: ${w.name}`}
         className="flex-none text-white/40 transition hover:text-white disabled:opacity-40"
       >
         ✕
@@ -250,13 +250,13 @@ export function WinnersModal({
             <button
               onClick={onExportCsv}
               disabled={winners.length === 0}
-              className="rounded-lg bg-white/10 px-3 py-1.5 text-xs font-medium text-white/80 transition hover:bg-white/20 disabled:opacity-40"
+              className={buttonClass("secondary", "sm")}
             >
               {m.exportCsv}
             </button>
             <button
               onClick={onClose}
-              className="rounded-lg bg-white/10 px-3 py-1.5 text-xs font-medium text-white/80 transition hover:bg-white/20"
+              className={buttonClass("secondary", "sm")}
             >
               {m.close}
             </button>

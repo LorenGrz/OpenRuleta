@@ -126,8 +126,7 @@ export function GridMode({
             const won = isCurrent && (active?.done ?? false);
             const dimmed = (active?.done ?? false) && !won;
 
-            let tone =
-              "bg-gradient-to-br from-white/[0.08] to-white/[0.02] text-white/80";
+            let tone = "bg-white/5 text-white/80";
             let style: CSSProperties | undefined;
             if (won) {
               tone = "draw-win-pulse";
@@ -137,7 +136,6 @@ export function GridMode({
               // passed snap straight back (no trail, no fade) so the slow
               // final hops read as a single moving light.
               tone = "bg-primary text-white";
-              style = { boxShadow: "0 0 14px var(--color-primary)" };
             } else if (dimmed) {
               style = { opacity: 0.55 };
             }

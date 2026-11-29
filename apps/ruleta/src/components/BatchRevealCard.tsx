@@ -7,7 +7,8 @@ import { siteConfig } from "@openruleta/config";
 import { maskDoc } from "@openruleta/core";
 
 import type { Participant, Prize } from "@/lib/api";
-import { FOCUS_RING_TINT } from "@/components/focusRing";
+import { buttonClass } from "@/components/buttons";
+import { FOCUS_RING } from "@/components/focusRing";
 import { fill } from "@/lib/fill";
 
 const m = siteConfig.ruleta.batchDraw.messages;
@@ -47,7 +48,7 @@ export type BatchRevealCardProps = {
    * it, is gone).
    */
   redrawn?: boolean;
-  /** "Absent → redraw" for this place; no button without it. */
+  /** "Redraw" for this place (the winner is absent); no button without it. */
   onAbsent?: () => void;
   /** Disables the absent button (a confirm is in flight). */
   confirming?: boolean;
@@ -88,7 +89,7 @@ export function BatchRevealCard({
   const placeNumber = (
     <span
       aria-hidden
-      className="text-sm font-semibold tabular-nums text-tint/60"
+      className="text-sm font-semibold tabular-nums text-white/40"
     >
       {place}
     </span>
@@ -100,7 +101,7 @@ export function BatchRevealCard({
         ref={cardRef}
         tabIndex={-1}
         aria-label={fill(m.cardAriaLabel, { n: place, total })}
-        className={`flex w-full flex-col gap-2 rounded-xl border border-dashed border-white/20 px-5 py-4 text-left sm:w-64 ${animation} ${FOCUS_RING_TINT}`}
+        className={`flex min-w-0 flex-col gap-2 rounded-xl border border-dashed border-white/20 px-5 py-4 text-left ${animation} ${FOCUS_RING}`}
       >
         {placeNumber}
         <p className="text-sm leading-snug text-white/60">{m.emptySlot}</p>
@@ -118,7 +119,7 @@ export function BatchRevealCard({
           ? undefined
           : { animationDelay: `${enterDelayMs}ms` }
       }
-      className={`relative flex w-full flex-col rounded-xl bg-white/5 text-left ring-1 ring-inset ring-white/10 sm:w-64 ${animation} ${FOCUS_RING_TINT}`}
+      className={`relative flex min-w-0 flex-col rounded-xl border border-white/10 bg-[#151515] text-left ${animation} ${FOCUS_RING}`}
     >
       <div className="flex flex-1 flex-col gap-1 px-5 pb-4 pt-4">
         <div className="flex items-start justify-between gap-3">
@@ -132,13 +133,13 @@ export function BatchRevealCard({
               aria-label={fill(m.absentRedrawAriaLabel, {
                 name: participant.name,
               })}
-              className={`-mr-2 -mt-1 rounded-md px-2 py-1 text-xs font-medium text-white/60 ring-1 ring-inset ring-white/15 transition hover:bg-white/10 hover:text-white disabled:cursor-not-allowed disabled:opacity-40 ${FOCUS_RING_TINT}`}
+              className={`-mr-1 -mt-1 ${buttonClass("secondary", "sm")}`}
             >
               {m.absentRedraw}
             </button>
           )}
         </div>
-        <p className="break-words text-2xl font-bold leading-tight text-white lg:text-3xl">
+        <p className="text-2xl font-bold leading-tight text-white [overflow-wrap:anywhere] lg:text-3xl">
           {participant.name}
         </p>
         {doc.enabled && participant.document && (
@@ -150,15 +151,15 @@ export function BatchRevealCard({
 
       {/* Perforation: a dashed line with a notch cut on each side. */}
       <div aria-hidden className="relative h-px">
-        <span className="absolute -left-2 -top-2 h-4 w-4 rounded-full bg-ink" />
+        <span className="absolute -left-2 -top-2 h-4 w-4 rounded-full bg-[#1b1b1b]" />
         <span className="absolute inset-x-4 top-0 border-t border-dashed border-white/20" />
-        <span className="absolute -right-2 -top-2 h-4 w-4 rounded-full bg-ink" />
+        <span className="absolute -right-2 -top-2 h-4 w-4 rounded-full bg-[#1b1b1b]" />
       </div>
 
       <div className="flex items-center gap-3 px-5 pb-4 pt-3">
         {prize.logoUrl && <PrizeLogo key={prize.logoUrl} src={prize.logoUrl} />}
         <div className="min-w-0">
-          <p className="truncate text-sm font-semibold text-tint">
+          <p className="truncate text-sm font-semibold text-white">
             {prize.name}
           </p>
           {prize.sponsor && (

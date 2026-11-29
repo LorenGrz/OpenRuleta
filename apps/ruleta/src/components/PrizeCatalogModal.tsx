@@ -10,7 +10,12 @@ import {
   PRIZE_SPONSOR_MAX_LENGTH,
 } from "@openruleta/core";
 
+import { buttonClass } from "@/components/buttons";
+import { FOCUS_RING } from "@/components/focusRing";
+import { LogoPicker } from "@/components/LogoPicker";
+import { NumberStepper } from "@/components/NumberStepper";
 import { PrizeCatalogApiError, type Prize } from "@/lib/api";
+import { fill } from "@/lib/fill";
 import {
   MAX_CATALOG_QUANTITY,
   delivered,
@@ -23,16 +28,12 @@ import {
 
 import type { PrizeCatalog } from "./usePrizeCatalog";
 import { useDialog } from "./useDialog";
-import { FOCUS_RING_TINT } from "@/components/focusRing";
-import { fill } from "@/lib/fill";
 
 const m = siteConfig.ruleta.prizeCatalog.messages;
 
-const INPUT =
-  "w-full rounded-lg border border-white/15 bg-white/5 px-3 py-2 text-sm text-white outline-none transition placeholder:text-white/30 focus:border-primary aria-[invalid=true]:border-error";
-
-/** Above this many units the stock shows as a bar instead of one pip per unit. */
-const MAX_PIPS = 24;
+const INPUT = `w-full rounded-lg border border-white/15 bg-[#151515] px-3 py-2 text-sm text-white outline-none transition placeholder:text-white/30 focus:border-primary aria-[invalid=true]:border-error ${FOCUS_RING}`;
+const LABEL =
+  "mb-1.5 block text-xs font-semibold uppercase tracking-[0.16em] text-white/40";
 
 function errorText(code: CatalogFieldError, deliveredUnits: number): string {
   switch (code) {
@@ -77,43 +78,10 @@ function LogoTile({ src, name }: { src: string | null; name: string }) {
           className="h-full w-full object-contain"
         />
       ) : (
-        <span className="text-base font-semibold text-tint">
+        <span className="text-base font-semibold text-white/70">
           {name.trim().charAt(0).toUpperCase() || "?"}
         </span>
       )}
-    </span>
-  );
-}
-
-/**
- * Units left at a glance: one pip per unit (filled = still to give out) for
- * small quantities, a bar for large ones.
- */
-function StockMeter({ prize }: { prize: Prize }) {
-  const remaining = Math.max(0, prize.remaining);
-  if (prize.quantity <= MAX_PIPS) {
-    return (
-      <span aria-hidden className="flex flex-wrap justify-end gap-1">
-        {Array.from({ length: prize.quantity }, (_, i) => (
-          <span
-            key={i}
-            className={`h-2 w-2 rounded-full ${
-              i < remaining ? "bg-primary" : "ring-1 ring-inset ring-white/25"
-            }`}
-          />
-        ))}
-      </span>
-    );
-  }
-  return (
-    <span
-      aria-hidden
-      className="block h-2 w-28 overflow-hidden rounded-full bg-white/10"
-    >
-      <span
-        className="block h-full rounded-full bg-primary"
-        style={{ width: `${(remaining / prize.quantity) * 100}%` }}
-      />
     </span>
   );
 }
@@ -139,7 +107,6 @@ function PrizeForm({ prize, saving, error, onSubmit, onCancel }: FormProps) {
   const errors: CatalogDraftValidation["errors"] = attempted
     ? validation.errors
     : {};
-  const logoPreview = validation.errors.logoUrl ? null : draft.logoUrl.trim();
 
   function set(field: keyof CatalogDraft, value: string) {
     setDraft((d) => ({ ...d, [field]: value }));
@@ -156,13 +123,11 @@ function PrizeForm({ prize, saving, error, onSubmit, onCancel }: FormProps) {
     name: `${uid}-name`,
     sponsor: `${uid}-sponsor`,
     quantity: `${uid}-quantity`,
-    logoUrl: `${uid}-logo`,
-    logoHint: `${uid}-logo-hint`,
+    logoLabel: `${uid}-logo`,
   };
   const errId = (field: keyof CatalogDraft) => `${uid}-${field}-err`;
-  const describedBy = (field: keyof CatalogDraft, extra?: string) =>
-    [errors[field] ? errId(field) : null, extra].filter(Boolean).join(" ") ||
-    undefined;
+  const describedBy = (field: keyof CatalogDraft) =>
+    errors[field] ? errId(field) : undefined;
 
   const fieldError = (field: keyof CatalogDraft) => {
     const code = errors[field];
@@ -173,21 +138,19 @@ function PrizeForm({ prize, saving, error, onSubmit, onCancel }: FormProps) {
     ) : null;
   };
 
-  const label = "mb-1 block text-xs font-medium text-white/60";
-
   return (
     <form
       onSubmit={submit}
       noValidate
       aria-labelledby={ids.heading}
-      className="space-y-3 rounded-xl bg-white/5 p-4 ring-1 ring-primary/60"
+      className="space-y-4 rounded-xl border border-white/10 p-4"
     >
-      <h4 id={ids.heading} className="text-sm font-semibold text-tint">
+      <h4 id={ids.heading} className="text-sm font-semibold text-white">
         {prize ? fill(m.editHeading, { name: prize.name }) : m.addHeading}
       </h4>
 
       <div>
-        <label htmlFor={ids.name} className={label}>
+        <label htmlFor={ids.name} className={LABEL}>
           {m.nameLabel}
         </label>
         <input
@@ -199,14 +162,14 @@ function PrizeForm({ prize, saving, error, onSubmit, onCancel }: FormProps) {
           aria-invalid={errors.name !== undefined}
           aria-describedby={describedBy("name")}
           onChange={(e) => set("name", e.target.value)}
-          className={`${INPUT} ${FOCUS_RING_TINT}`}
+          className={INPUT}
         />
         {fieldError("name")}
       </div>
 
-      <div className="flex flex-col gap-3 sm:flex-row">
+      <div className="flex flex-col gap-4 sm:flex-row sm:items-start">
         <div className="flex-1">
-          <label htmlFor={ids.sponsor} className={label}>
+          <label htmlFor={ids.sponsor} className={LABEL}>
             {m.sponsorLabel}
           </label>
           <input
@@ -217,53 +180,38 @@ function PrizeForm({ prize, saving, error, onSubmit, onCancel }: FormProps) {
             aria-invalid={errors.sponsor !== undefined}
             aria-describedby={describedBy("sponsor")}
             onChange={(e) => set("sponsor", e.target.value)}
-            className={`${INPUT} ${FOCUS_RING_TINT}`}
+            className={INPUT}
           />
           {fieldError("sponsor")}
         </div>
-        <div className="sm:w-28">
-          <label htmlFor={ids.quantity} className={label}>
+        <div>
+          <label htmlFor={ids.quantity} className={LABEL}>
             {m.quantityLabel}
           </label>
-          <input
+          <NumberStepper
             id={ids.quantity}
-            type="text"
-            inputMode="numeric"
             value={draft.quantity}
-            aria-invalid={errors.quantity !== undefined}
-            aria-describedby={describedBy("quantity")}
-            onChange={(e) => set("quantity", e.target.value)}
-            className={`${INPUT} tabular-nums ${FOCUS_RING_TINT}`}
+            onChange={(value) => set("quantity", value)}
+            min={Math.max(1, deliveredUnits)}
+            max={MAX_CATALOG_QUANTITY}
+            label={m.quantityLabel}
+            invalid={errors.quantity !== undefined}
+            describedBy={describedBy("quantity")}
           />
           {fieldError("quantity")}
         </div>
       </div>
 
       <div>
-        <label htmlFor={ids.logoUrl} className={label}>
+        <p id={ids.logoLabel} className={LABEL}>
           {m.logoLabel}
-        </label>
-        <div className="flex items-center gap-3">
-          <input
-            id={ids.logoUrl}
-            type="text"
-            value={draft.logoUrl}
-            placeholder={m.logoPlaceholder}
-            spellCheck={false}
-            aria-invalid={errors.logoUrl !== undefined}
-            aria-describedby={describedBy("logoUrl", ids.logoHint)}
-            onChange={(e) => set("logoUrl", e.target.value)}
-            className={`${INPUT} font-mono ${FOCUS_RING_TINT}`}
-          />
-          <LogoTile
-            key={logoPreview ?? ""}
-            src={logoPreview || null}
-            name={draft.name}
-          />
-        </div>
-        <p id={ids.logoHint} className="mt-1 text-xs text-white/50">
-          {m.logoHint}
         </p>
+        <LogoPicker
+          value={draft.logoUrl}
+          onChange={(path) => set("logoUrl", path)}
+          labelledBy={ids.logoLabel}
+          describedBy={describedBy("logoUrl")}
+        />
         {fieldError("logoUrl")}
       </div>
 
@@ -273,19 +221,19 @@ function PrizeForm({ prize, saving, error, onSubmit, onCancel }: FormProps) {
         </p>
       )}
 
-      <div className="flex items-center justify-end gap-3 pt-1">
+      <div className="flex items-center justify-end gap-2">
         <button
           type="button"
           onClick={onCancel}
           disabled={saving}
-          className={`rounded-lg px-3 py-2 text-sm font-medium text-white/70 transition hover:text-white disabled:opacity-40 ${FOCUS_RING_TINT}`}
+          className={buttonClass("ghost")}
         >
           {m.cancel}
         </button>
         <button
           type="submit"
           disabled={saving}
-          className={`rounded-lg bg-primary px-4 py-2 text-sm font-semibold text-white transition hover:bg-primary-hover disabled:cursor-not-allowed disabled:opacity-40 ${FOCUS_RING_TINT}`}
+          className={buttonClass("primary")}
         >
           {saving ? m.saving : prize ? m.save : m.create}
         </button>
@@ -308,7 +256,6 @@ type Props = {
  */
 export function PrizeCatalogModal({ catalog, onClose }: Props) {
   const titleId = useId();
-  const hintId = useId();
   const dialogRef = useRef<HTMLDivElement>(null);
   const closeRef = useRef<HTMLButtonElement>(null);
 
@@ -392,29 +339,27 @@ export function PrizeCatalogModal({ catalog, onClose }: Props) {
         role="dialog"
         aria-modal="true"
         aria-labelledby={titleId}
-        aria-describedby={hintId}
         aria-busy={busy}
-        className="flex max-h-[90vh] w-full max-w-xl flex-col rounded-2xl border border-white/10 bg-ink text-left text-white shadow-2xl"
+        className="flex max-h-[90vh] w-full max-w-xl flex-col rounded-2xl border border-white/10 bg-[#1b1b1b] text-left text-white shadow-2xl"
       >
         <header className="flex items-center justify-between gap-3 border-b border-white/10 px-6 py-4">
-          <h3 id={titleId} className="text-base font-semibold text-tint">
+          <h3
+            id={titleId}
+            className="text-sm font-semibold uppercase tracking-[0.2em] text-[#abc7ff]"
+          >
             {m.heading}
           </h3>
           <button
             ref={closeRef}
             onClick={requestClose}
             disabled={busy}
-            className={`rounded-lg bg-white/10 px-3 py-1.5 text-xs font-medium text-white/80 transition hover:bg-white/20 disabled:opacity-40 ${FOCUS_RING_TINT}`}
+            className={buttonClass("secondary", "sm")}
           >
             {m.close}
           </button>
         </header>
 
         <div className="flex-1 space-y-4 overflow-y-auto px-6 py-4">
-          <p id={hintId} className="text-xs text-white/50">
-            {m.hint}
-          </p>
-
           {catalog.loadFailed && (
             <p role="alert" className="text-sm text-error">
               {m.loadFailed}
@@ -452,22 +397,38 @@ export function PrizeCatalogModal({ catalog, onClose }: Props) {
                     });
                 const error = rowError?.id === prize.id ? rowError : null;
                 return (
-                  <li key={prize.id} className="flex items-start gap-3 py-3">
-                    <LogoTile src={prize.logoUrl} name={prize.name} />
-                    <div className="min-w-0 flex-1">
+                  <li key={prize.id} className="py-3">
+                    <div className="flex items-center gap-3">
+                      <LogoTile src={prize.logoUrl} name={prize.name} />
+                      <div className="min-w-0 flex-1">
+                        <p
+                          className={`truncate text-sm font-semibold ${
+                            soldOut ? "text-white/50" : "text-white"
+                          }`}
+                        >
+                          {prize.name}
+                        </p>
+                        {prize.sponsor && (
+                          <p className="truncate text-xs text-white/50">
+                            {prize.sponsor}
+                          </p>
+                        )}
+                      </div>
                       <p
-                        className={`truncate text-sm font-semibold ${
-                          soldOut ? "text-white/50" : "text-white"
+                        title={stock}
+                        className={`flex-none text-sm font-semibold tabular-nums ${
+                          soldOut ? "text-white/40" : "text-white"
                         }`}
                       >
-                        {prize.name}
+                        <span className="sr-only">{stock}</span>
+                        <span aria-hidden>
+                          {Math.max(0, prize.remaining)}
+                          <span className="font-normal text-white/40">
+                            /{prize.quantity}
+                          </span>
+                        </span>
                       </p>
-                      {prize.sponsor && (
-                        <p className="truncate text-xs text-white/50">
-                          {prize.sponsor}
-                        </p>
-                      )}
-                      <div className="-ml-2.5 mt-1 flex items-center gap-1">
+                      <div className="flex flex-none items-center gap-1">
                         <button
                           type="button"
                           onClick={() =>
@@ -475,7 +436,7 @@ export function PrizeCatalogModal({ catalog, onClose }: Props) {
                           }
                           disabled={busy}
                           aria-label={rowAction(m.edit, prize.name)}
-                          className={`rounded-md px-2.5 py-1 text-xs font-medium text-white/80 transition hover:bg-white/10 hover:text-white disabled:opacity-40 ${FOCUS_RING_TINT}`}
+                          className={buttonClass("secondary", "sm")}
                         >
                           {m.edit}
                         </button>
@@ -484,40 +445,17 @@ export function PrizeCatalogModal({ catalog, onClose }: Props) {
                           onClick={() => remove(prize)}
                           disabled={busy}
                           aria-label={rowAction(m.delete, prize.name)}
-                          className={`rounded-md px-2.5 py-1 text-xs font-medium text-white/60 transition hover:bg-error/15 hover:text-error disabled:opacity-40 ${FOCUS_RING_TINT}`}
+                          className={buttonClass("danger", "sm")}
                         >
                           {deletingId === prize.id ? m.deleting : m.delete}
                         </button>
                       </div>
-                      {error && (
-                        <p role="alert" className="mt-1 text-xs text-error">
-                          {error.message}
-                        </p>
-                      )}
                     </div>
-                    <div
-                      title={stock}
-                      className="flex flex-none flex-col items-end gap-2 pt-0.5"
-                    >
-                      <p className="text-right">
-                        <span className="sr-only">{stock}</span>
-                        <span
-                          aria-hidden
-                          className={`text-2xl font-semibold leading-none tabular-nums ${
-                            soldOut ? "text-white/40" : "text-tint"
-                          }`}
-                        >
-                          {Math.max(0, prize.remaining)}
-                        </span>
-                        <span
-                          aria-hidden
-                          className="ml-1 text-xs tabular-nums text-white/50"
-                        >
-                          / {prize.quantity}
-                        </span>
+                    {error && (
+                      <p role="alert" className="mt-2 text-xs text-error">
+                        {error.message}
                       </p>
-                      <StockMeter prize={prize} />
-                    </div>
+                    )}
                   </li>
                 );
               })}
@@ -535,12 +473,12 @@ export function PrizeCatalogModal({ catalog, onClose }: Props) {
           )}
         </div>
 
-        <footer className="flex justify-end gap-3 border-t border-white/10 px-6 py-4">
+        <footer className="flex justify-end gap-2 border-t border-white/10 px-6 py-4">
           <button
             type="button"
             onClick={() => startEditing({ mode: "new" })}
             disabled={busy || editing?.mode === "new"}
-            className={`rounded-lg bg-primary px-4 py-2 text-sm font-semibold text-white transition hover:bg-primary-hover disabled:cursor-not-allowed disabled:opacity-40 ${FOCUS_RING_TINT}`}
+            className={buttonClass("primary")}
           >
             {m.addPrize}
           </button>

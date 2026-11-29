@@ -5,7 +5,7 @@ import { Marquee } from "@openruleta/ui";
 /** Compact dark-panel variant of the form's carousel. Same marquee + data. */
 function Card({ sponsor }: { sponsor: Sponsor }) {
   return (
-    <figure className="mr-3 flex h-14 w-28 shrink-0 flex-col items-center justify-center gap-0.5 rounded-lg bg-white px-3 shadow-[0_4px_16px_rgba(0,0,0,0.45)] ring-1 ring-black/5">
+    <figure className="mr-3 flex h-14 w-28 shrink-0 flex-col items-center justify-center gap-0.5 rounded-lg bg-logo-tile px-3 shadow-[0_4px_16px_rgba(0,0,0,0.45)] ring-1 ring-black/5">
       {sponsor.src ? (
         <img
           src={sponsor.src}

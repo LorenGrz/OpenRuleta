@@ -3,7 +3,7 @@ import { siteConfig, type Collaborator } from "@openruleta/config";
 import { Marquee } from "@openruleta/ui";
 
 const CARD =
-  "mr-3 flex h-14 w-28 shrink-0 items-center justify-center rounded-xl bg-white px-3 shadow-[0_6px_20px_rgba(0,20,60,0.15)] ring-1 ring-white/40 sm:mr-4 sm:h-20 sm:w-44 sm:px-4";
+  "mr-3 flex h-14 w-28 shrink-0 items-center justify-center rounded-xl bg-logo-tile px-3 shadow-[0_6px_20px_rgba(0,20,60,0.15)] ring-1 ring-white/40 sm:mr-4 sm:h-20 sm:w-44 sm:px-4";
 
 function Card({ collaborator }: { collaborator: Collaborator }) {
   if (collaborator.src) {

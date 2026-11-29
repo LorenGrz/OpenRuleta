@@ -15,6 +15,8 @@
   --color-tint: #eef2fb;
   --color-input-border: #cbd5e1;
   --color-error: #d64545;
+  /* Background of the sponsor / collaborator logo cards (both apps). */
+  --color-logo-tile: #ffffff;
 
   /* Wheel app dialogs: the modal surface, the inset fields and cards inside
      it, and the small-caps modal titles. */

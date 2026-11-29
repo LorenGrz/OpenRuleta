@@ -5,6 +5,9 @@
   "description": "Self-hostable public raffle sign-up form + local winner-picker wheel, backed by Supabase.",
   "license": "MIT",
   "packageManager": "pnpm@11.24.0",
+  "engines": {
+    "node": ">=24"
+  },
   "scripts": {
     "dev": "node scripts/dev.mjs",
     "dev:form": "pnpm --filter @openruleta/form dev",

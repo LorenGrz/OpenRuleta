@@ -73,7 +73,7 @@ plain JSON file in your OS temp directory.
 
 ## Setup
 
-You need Node 20+, [pnpm](https://pnpm.io) 9+, and a Supabase project.
+You need Node 24+ (pinned in `.nvmrc`), [pnpm](https://pnpm.io) 9+, and a Supabase project.
 
 ### 1. Install
 

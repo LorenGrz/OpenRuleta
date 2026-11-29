@@ -295,14 +295,13 @@ These rules describe this repo's CURRENT reality, detected by `project-init`'s `
 | Branch names observed: feature/ (10),fix/ (4),docs/ (2) | this section | nothing (convention only) |
 | PRs merged into `master` via merge commit (17 of last 30 commits are merges) | this section | nothing (convention only) |
 | ~100% of the last 41 commit subjects on `master` are Conventional Commits | this section | nothing (convention only) |
-| No CI configured | this section | nothing (convention only) |
+| CI: typecheck, lint, test, build on every PR and push to `master` | this section | `.github/workflows/ci.yml` |
 | Repo allows: squash=true, merge-commit=true, rebase=true; delete-branch-on-merge=false | this section | GitHub repo settings (`gh repo view`) |
 
 Changing any rule above: update this table and every enforcement point in the same change, and record it in `docs/decisions/`.
 
 ### Recommended (not enforced yet)
 - Branch protection on `master` (required status checks, no force-push).
-- CI that runs lint/typecheck/tests on every PR.
 
 
 ## Documentation rules

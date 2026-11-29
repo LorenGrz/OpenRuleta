@@ -41,6 +41,7 @@ import {
 } from "@/components/useBatchDraw";
 import { useSoundPreference } from "@/components/useSoundPreference";
 import { downloadCsv, toCsv } from "@/lib/csv";
+import { planAbsent } from "@/lib/batchDrawState";
 import { pickWinners } from "@/lib/pickWinners";
 import { redrawSlot } from "@/lib/redrawSlot";
 import { winnersCsvRows } from "@/lib/winnersByPrize";
@@ -335,15 +336,14 @@ export function RuletaClient({ skipIds, setSkipIds }: Props) {
   function markAbsent(index: number) {
     const batch = batchDraw.batch;
     if (!batch || batchDraw.confirming) return;
-    const absent = batch.slots[index];
-    if (!absent) return;
-    setSkipIds((s) => new Set(s).add(absent.id));
-    // `skipIds` is not updated until the next render: exclude the absentee
-    // explicitly.
-    const absentIds = new Set(skipIds).add(absent.id);
+    const plan = planAbsent(batch.slots, index, skipIds);
+    if (!plan) return;
+    setSkipIds((s) => new Set(s).add(plan.absentId));
+    // `skipIds` is not updated until the next render: `plan.skipIds` already
+    // holds the absentee.
     batchDraw.replaceSlot(
       index,
-      redrawSlot(batch.slots, index, activePool, absentIds)[index] ?? null,
+      redrawSlot(batch.slots, index, activePool, plan.skipIds)[index] ?? null,
     );
   }
 

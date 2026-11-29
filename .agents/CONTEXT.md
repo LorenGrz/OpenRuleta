@@ -39,7 +39,9 @@ See AGENTS.md for detected commands.
 - Raffle prize catalog (ADR 0004): table `prizes` + `participants.prize_id`
   (the `prize` text stays as a name snapshot), `remaining` computed from the
   winners. Core: `listPrizes`/`createPrize`/`updatePrize`/`deletePrize`/
-  `assignPrizeBatch` (`prize-catalog.ts`, SQLSTATE codes in `prize-errors.ts`;
+  `assignPrizeBatch` (`prize-catalog.ts`, its Supabase branch behind the
+  `PrizeDb` surface faked in `prize-catalog-db.test.ts`; SQLSTATE codes in
+  `prize-errors.ts`;
   the mock store mirrors the SQL function `assign_prize_batch` and the
   `prizes` guard trigger and must be kept in step with the SQL). Ruleta: route
   handlers `api/prizes` and `api/winners/batch` (contracts in AGENTS.md),
@@ -53,7 +55,10 @@ See AGENTS.md for detected commands.
   draws with `lib/pickWinners.ts` (pure), the mode animates once to the first
   winner, then `BatchRevealModal` (one `BatchRevealCard` per slot) confirms all
   with `assignPrizeBatch`. Batch state (`Batch = { prize, slots }`, slots in
-  draw order, `null` = empty place) lives in `useBatchDraw`. "Absent →
+  draw order, `null` = empty place) lives in `useBatchDraw`, over the pure
+  reducer and guards of `lib/batchDrawState.ts` (double-confirm guard, a failed
+  confirm keeps the reveal open, `planAbsent`); the draw bar's prize and N rules
+  are `resolveBatchSetup` in `lib/batchSetup.ts`. "Absent →
   redraw" on a card adds the absentee to `skipIds` and redraws only that place (`lib/redrawSlot.ts`,
   pure: excludes the batch and the absentees); with nobody left the place is
   empty and "Confirm all" sends the filled ones (disabled with none).

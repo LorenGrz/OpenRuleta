@@ -1,0 +1,167 @@
+import assert from "node:assert/strict";
+import { test } from "node:test";
+
+import {
+  batchReducer,
+  beginConfirm,
+  confirmErrorMessage,
+  emptyBatchState,
+  filledSlots,
+  planAbsent,
+  type BatchState,
+} from "./batchDrawState.ts";
+
+type Entry = { id: string };
+
+const prize: Entry = { id: "prize-1" };
+const p = (id: string): Entry => ({ id });
+const MESSAGES = {
+  errorOutOfStock: "out of stock",
+  errorAlreadyWon: "already won",
+  errorConfirmFailed: "failed",
+};
+
+function onStage(slots: (Entry | null)[]): BatchState<Entry, Entry> {
+  return batchReducer(emptyBatchState<Entry, Entry>(), {
+    type: "open",
+    prize,
+    slots,
+  });
+}
+
+// ── reducer ────────────────────────────────────────────────────────────────
+
+test("batchReducer: open puts the batch on stage and clears an old error", () => {
+  const failed: BatchState<Entry, Entry> = {
+    ...emptyBatchState(),
+    error: "old",
+  };
+  const state = batchReducer(failed, {
+    type: "open",
+    prize,
+    slots: [p("a"), p("b")],
+  });
+  assert.deepEqual(state.batch, { prize, slots: [p("a"), p("b")] });
+  assert.equal(state.error, null);
+  assert.equal(state.confirming, false);
+});
+
+test("batchReducer: a failed confirm keeps the reveal open and shows the error", () => {
+  let state = onStage([p("a"), p("b")]);
+  state = batchReducer(state, { type: "confirmStart" });
+  assert.equal(state.confirming, true);
+  state = batchReducer(state, {
+    type: "confirmFailed",
+    error: confirmErrorMessage("out_of_stock", MESSAGES),
+  });
+  assert.deepEqual(state.batch, { prize, slots: [p("a"), p("b")] });
+  assert.equal(state.error, "out of stock");
+  assert.equal(state.confirming, false);
+});
+
+test("batchReducer: a successful confirm closes the reveal", () => {
+  let state = onStage([p("a")]);
+  state = batchReducer(state, { type: "confirmStart" });
+  state = batchReducer(state, { type: "confirmSucceeded" });
+  assert.deepEqual(state, emptyBatchState());
+});
+
+test("batchReducer: retrying clears the previous error", () => {
+  let state = onStage([p("a")]);
+  state = batchReducer(state, { type: "confirmFailed", error: "failed" });
+  state = batchReducer(state, { type: "confirmStart" });
+  assert.equal(state.error, null);
+});
+
+test("batchReducer: confirmStart with no batch changes nothing", () => {
+  const empty = emptyBatchState<Entry, Entry>();
+  assert.equal(batchReducer(empty, { type: "confirmStart" }), empty);
+});
+
+test("batchReducer: discard drops the batch, but not while confirming", () => {
+  const state = onStage([p("a")]);
+  assert.equal(batchReducer(state, { type: "discard" }).batch, null);
+  const confirming = batchReducer(state, { type: "confirmStart" });
+  assert.equal(batchReducer(confirming, { type: "discard" }), confirming);
+});
+
+test("batchReducer: replace swaps one place and clears the error", () => {
+  let state = onStage([p("a"), p("b"), p("c")]);
+  state = batchReducer(state, { type: "confirmFailed", error: "failed" });
+  state = batchReducer(state, {
+    type: "replace",
+    index: 1,
+    participant: p("z"),
+  });
+  assert.deepEqual(state.batch?.slots, [p("a"), p("z"), p("c")]);
+  assert.equal(state.error, null);
+});
+
+test("batchReducer: replace ignores confirming, no batch and bad indexes", () => {
+  const state = onStage([p("a")]);
+  const confirming = batchReducer(state, { type: "confirmStart" });
+  const swap = { type: "replace", participant: p("z") } as const;
+  assert.equal(batchReducer(confirming, { ...swap, index: 0 }), confirming);
+  const empty = emptyBatchState<Entry, Entry>();
+  assert.equal(batchReducer(empty, { ...swap, index: 0 }), empty);
+  assert.equal(batchReducer(state, { ...swap, index: 1 }), state);
+  assert.equal(batchReducer(state, { ...swap, index: -1 }), state);
+});
+
+// ── double-confirm guard ───────────────────────────────────────────────────
+
+test("beginConfirm: sends the filled places in draw order", () => {
+  assert.deepEqual(beginConfirm(onStage([p("a"), null, p("c")]), false), {
+    kind: "start",
+    prizeId: "prize-1",
+    participantIds: ["a", "c"],
+  });
+});
+
+test("beginConfirm: a second click while one is in flight is ignored", () => {
+  const state = onStage([p("a")]);
+  // Same frame: the state still says "not confirming", the ref says in flight.
+  assert.deepEqual(beginConfirm(state, true), { kind: "ignored" });
+  // Later render: the state caught up.
+  const confirming = batchReducer(state, { type: "confirmStart" });
+  assert.deepEqual(beginConfirm(confirming, false), { kind: "ignored" });
+});
+
+test("beginConfirm: ignored with no batch or every place empty", () => {
+  assert.deepEqual(beginConfirm(emptyBatchState(), false), {
+    kind: "ignored",
+  });
+  assert.deepEqual(beginConfirm(onStage([null, null]), false), {
+    kind: "ignored",
+  });
+});
+
+// ── messages and helpers ───────────────────────────────────────────────────
+
+test("confirmErrorMessage: maps the API code to its message", () => {
+  assert.equal(confirmErrorMessage("out_of_stock", MESSAGES), "out of stock");
+  assert.equal(confirmErrorMessage("already_won", MESSAGES), "already won");
+  assert.equal(confirmErrorMessage("failed", MESSAGES), "failed");
+  assert.equal(confirmErrorMessage(null, MESSAGES), "failed");
+});
+
+test("filledSlots: drops the empty places and keeps the order", () => {
+  assert.deepEqual(filledSlots([p("a"), null, p("b")]), [p("a"), p("b")]);
+});
+
+// ── "Absent → redraw" ──────────────────────────────────────────────────────
+
+test("planAbsent: adds the absentee to skipIds without modifying the input", () => {
+  const skipIds = new Set(["x"]);
+  const plan = planAbsent([p("a"), p("b")], 1, skipIds);
+  assert.ok(plan);
+  assert.equal(plan.absentId, "b");
+  assert.deepEqual([...plan.skipIds].sort(), ["b", "x"]);
+  assert.deepEqual([...skipIds], ["x"]);
+});
+
+test("planAbsent: null for an empty place or an index out of range", () => {
+  assert.equal(planAbsent([p("a"), null], 1, new Set()), null);
+  assert.equal(planAbsent([p("a")], 3, new Set()), null);
+  assert.equal(planAbsent([p("a")], -1, new Set()), null);
+});

@@ -11,7 +11,12 @@
  *   - PrizeOutOfStockError       the batch is larger than `remaining`
  *   - PrizeHasWinnersError       deleting a prize that has winners
  *   - PrizeQuantityTooLowError   quantity below the units already given out
+ *
+ * The Supabase branch goes through the small {@link PrizeDb} surface (faked
+ * in prize-catalog-db.test.ts, like `BatchDb` in batch.ts).
  */
+import type { SupabaseClient } from "@supabase/supabase-js";
+
 import { isMockDb } from "./mock-db.ts";
 import { ParticipantNotFoundError } from "./participants.ts";
 import {
@@ -80,74 +85,221 @@ async function viaMock<T>(
   }
 }
 
+/** Runs a database call, mapping catalog error codes to typed errors. */
+async function mapped<T>(run: () => Promise<T>): Promise<T> {
+  try {
+    return await run();
+  } catch (err) {
+    throw mapPrizeError(err);
+  }
+}
+
 function cleanOptional(value: string | null | undefined): string | null {
   const trimmed = (value ?? "").trim();
   return trimmed.length > 0 ? trimmed : null;
 }
 
+// ── Database surface (Supabase; faked in tests) ────────────────────────────
+
 /** A prize row with PostgREST's embedded count of its assigned participants. */
-type CountedPrizeRow = PrizeRow & { participants: { count: number }[] | null };
+export type CountedPrizeRow = PrizeRow & {
+  participants: { count: number }[] | null;
+};
+
+/** Columns a prize update may change. */
+export type PrizeRowValues = Partial<
+  Omit<PrizeRow, "id" | "sort_order" | "created_at">
+>;
+
+/** Minimal database surface of the catalog. Every method throws DB errors as is. */
+export type PrizeDb = {
+  /** Every prize with its winner count, in catalog order. */
+  listCounted(): Promise<CountedPrizeRow[]>;
+  /** One prize with its winner count, or null. */
+  getCounted(id: string): Promise<CountedPrizeRow | null>;
+  /** The highest `sort_order`, or null with an empty catalog. */
+  lastSortOrder(): Promise<number | null>;
+  insert(row: Omit<PrizeRow, "id" | "created_at">): Promise<PrizeRow>;
+  /** Ids of the updated rows (empty when the id matches no prize). */
+  update(id: string, values: PrizeRowValues): Promise<string[]>;
+  /** Ids of the deleted rows (empty when the id matches no prize). */
+  remove(id: string): Promise<string[]>;
+  /** `assign_prize_batch`: the updated participant rows, in any order. */
+  assign(
+    prizeId: string,
+    participantIds: readonly string[],
+  ): Promise<ParticipantRow[]>;
+};
 
 const COUNTED_PRIZE_COLUMNS = `${PRIZE_COLUMNS}, participants(count)`;
 
-function fromCounted(row: CountedPrizeRow): Prize {
+/** The Supabase implementation of {@link PrizeDb}. */
+export function supabasePrizeDb(supabase: SupabaseClient): PrizeDb {
+  return {
+    async listCounted() {
+      const { data, error } = await supabase
+        .from("prizes")
+        .select(COUNTED_PRIZE_COLUMNS)
+        .order("sort_order", { ascending: true })
+        .order("created_at", { ascending: true })
+        .order("id", { ascending: true })
+        .returns<CountedPrizeRow[]>();
+      if (error) throw error;
+      return data ?? [];
+    },
+    async getCounted(id) {
+      const { data, error } = await supabase
+        .from("prizes")
+        .select(COUNTED_PRIZE_COLUMNS)
+        .eq("id", id)
+        .maybeSingle<CountedPrizeRow>();
+      if (error) throw error;
+      return data;
+    },
+    async lastSortOrder() {
+      const { data, error } = await supabase
+        .from("prizes")
+        .select("sort_order")
+        .order("sort_order", { ascending: false })
+        .limit(1)
+        .returns<{ sort_order: number }[]>();
+      if (error) throw error;
+      return data?.[0]?.sort_order ?? null;
+    },
+    async insert(row) {
+      const { data, error } = await supabase
+        .from("prizes")
+        .insert(row)
+        .select(PRIZE_COLUMNS)
+        .single<PrizeRow>();
+      if (error) throw error;
+      return data;
+    },
+    async update(id, values) {
+      const { data, error } = await supabase
+        .from("prizes")
+        .update(values)
+        .eq("id", id)
+        .select("id")
+        .returns<{ id: string }[]>();
+      if (error) throw error;
+      return (data ?? []).map((row) => row.id);
+    },
+    async remove(id) {
+      const { data, error } = await supabase
+        .from("prizes")
+        .delete()
+        .eq("id", id)
+        .select("id")
+        .returns<{ id: string }[]>();
+      if (error) throw error;
+      return (data ?? []).map((row) => row.id);
+    },
+    async assign(prizeId, participantIds) {
+      const { data, error } = await supabase
+        .rpc("assign_prize_batch", {
+          p_prize_id: prizeId,
+          p_participant_ids: participantIds,
+        })
+        .returns<ParticipantRow[]>();
+      if (error) throw error;
+      return data ?? [];
+    },
+  };
+}
+
+function db(): PrizeDb {
+  return supabasePrizeDb(getSupabaseClient(true));
+}
+
+// ── Catalog rules over a PrizeDb ───────────────────────────────────────────
+
+/** A counted row as a `Prize`: `remaining = quantity - winners`. */
+export function fromCounted(row: CountedPrizeRow): Prize {
   const { participants, ...prize } = row;
   return toPrize(prize, participants?.[0]?.count ?? 0);
 }
 
-async function getPrize(id: string): Promise<Prize | null> {
-  const supabase = getSupabaseClient(true);
-  const { data, error } = await supabase
-    .from("prizes")
-    .select(COUNTED_PRIZE_COLUMNS)
-    .eq("id", id)
-    .maybeSingle<CountedPrizeRow>();
-  if (error) throw error;
-  return data ? fromCounted(data) : null;
+export async function listPrizesWith(prizeDb: PrizeDb): Promise<Prize[]> {
+  return (await mapped(() => prizeDb.listCounted())).map(fromCounted);
 }
+
+export async function createPrizeWith(
+  prizeDb: PrizeDb,
+  input: PrizeInput,
+): Promise<Prize> {
+  const last = await mapped(() => prizeDb.lastSortOrder());
+  const row = await mapped(() =>
+    prizeDb.insert({
+      name: input.name.trim(),
+      sponsor: cleanOptional(input.sponsor),
+      quantity: input.quantity,
+      logo_url: cleanOptional(input.logoUrl),
+      sort_order: (last ?? -1) + 1,
+    }),
+  );
+  return toPrize(row, 0);
+}
+
+export async function updatePrizeWith(
+  prizeDb: PrizeDb,
+  id: string,
+  patch: PrizePatch,
+): Promise<Prize> {
+  const values: PrizeRowValues = {};
+  if (patch.name !== undefined) values.name = patch.name.trim();
+  if (patch.sponsor !== undefined)
+    values.sponsor = cleanOptional(patch.sponsor);
+  if (patch.quantity !== undefined) values.quantity = patch.quantity;
+  if (patch.logoUrl !== undefined)
+    values.logo_url = cleanOptional(patch.logoUrl);
+
+  if (Object.keys(values).length > 0) {
+    // The guard trigger rejects a quantity below the given-out units (ORP06)
+    // under the same row lock `assign_prize_batch` takes.
+    const updated = await mapped(() => prizeDb.update(id, values));
+    if (updated.length === 0) throw new PrizeNotFoundError();
+  }
+
+  const row = await mapped(() => prizeDb.getCounted(id));
+  if (!row) throw new PrizeNotFoundError();
+  return fromCounted(row);
+}
+
+export async function deletePrizeWith(
+  prizeDb: PrizeDb,
+  id: string,
+): Promise<void> {
+  // The guard trigger raises ORP05 when the prize has winners.
+  const removed = await mapped(() => prizeDb.remove(id));
+  if (removed.length === 0) throw new PrizeNotFoundError();
+}
+
+export async function assignPrizeBatchWith(
+  prizeDb: PrizeDb,
+  prizeId: string,
+  participantIds: readonly string[],
+): Promise<WinnerParticipant[]> {
+  const rows = await mapped(() => prizeDb.assign(prizeId, participantIds));
+  const byId = new Map(rows.map((row) => [row.id, row]));
+  return participantIds.flatMap((id) => {
+    const row = byId.get(id);
+    return row ? [toWinnerParticipant(row)] : [];
+  });
+}
+
+// ── Public API (mock store or Supabase) ────────────────────────────────────
 
 /** The whole catalog in display order (`sort_order`, then creation). */
 export async function listPrizes(): Promise<Prize[]> {
   if (isMockDb()) return viaMock((s) => s.mockListPrizes());
-
-  const supabase = getSupabaseClient(true);
-  const { data, error } = await supabase
-    .from("prizes")
-    .select(COUNTED_PRIZE_COLUMNS)
-    .order("sort_order", { ascending: true })
-    .order("created_at", { ascending: true })
-    .order("id", { ascending: true })
-    .returns<CountedPrizeRow[]>();
-  if (error) throw error;
-  return (data ?? []).map(fromCounted);
+  return listPrizesWith(db());
 }
 
 /** Adds a prize at the end of the catalog. Empty sponsor / logoUrl become null. */
 export async function createPrize(input: PrizeInput): Promise<Prize> {
   if (isMockDb()) return viaMock((s) => s.mockCreatePrize(input));
-
-  const supabase = getSupabaseClient(true);
-  const { data: last, error: lastErr } = await supabase
-    .from("prizes")
-    .select("sort_order")
-    .order("sort_order", { ascending: false })
-    .limit(1)
-    .returns<{ sort_order: number }[]>();
-  if (lastErr) throw lastErr;
-
-  const { data, error } = await supabase
-    .from("prizes")
-    .insert({
-      name: input.name.trim(),
-      sponsor: cleanOptional(input.sponsor),
-      quantity: input.quantity,
-      logo_url: cleanOptional(input.logoUrl),
-      sort_order: (last?.[0]?.sort_order ?? -1) + 1,
-    })
-    .select(PRIZE_COLUMNS)
-    .single<PrizeRow>();
-  if (error) throw error;
-  return toPrize(data, 0);
+  return createPrizeWith(db(), input);
 }
 
 /**
@@ -166,33 +318,7 @@ export async function updatePrize(
     if (!prize) throw new PrizeNotFoundError();
     return prize;
   }
-
-  const values: Partial<Omit<PrizeRow, "id" | "sort_order" | "created_at">> =
-    {};
-  if (patch.name !== undefined) values.name = patch.name.trim();
-  if (patch.sponsor !== undefined)
-    values.sponsor = cleanOptional(patch.sponsor);
-  if (patch.quantity !== undefined) values.quantity = patch.quantity;
-  if (patch.logoUrl !== undefined)
-    values.logo_url = cleanOptional(patch.logoUrl);
-
-  const supabase = getSupabaseClient(true);
-  if (Object.keys(values).length > 0) {
-    // The guard trigger rejects a quantity below the given-out units (ORP06)
-    // under the same row lock `assign_prize_batch` takes.
-    const { data, error } = await supabase
-      .from("prizes")
-      .update(values)
-      .eq("id", id)
-      .select("id")
-      .returns<{ id: string }[]>();
-    if (error) throw mapPrizeError(error);
-    if (!data || data.length === 0) throw new PrizeNotFoundError();
-  }
-
-  const prize = await getPrize(id);
-  if (!prize) throw new PrizeNotFoundError();
-  return prize;
+  return updatePrizeWith(db(), id, patch);
 }
 
 /**
@@ -207,17 +333,7 @@ export async function deletePrize(id: string): Promise<void> {
     if (!removed) throw new PrizeNotFoundError();
     return;
   }
-
-  const supabase = getSupabaseClient(true);
-  // The guard trigger raises ORP05 when the prize has winners.
-  const { data, error } = await supabase
-    .from("prizes")
-    .delete()
-    .eq("id", id)
-    .select("id")
-    .returns<{ id: string }[]>();
-  if (error) throw mapPrizeError(error);
-  if (!data || data.length === 0) throw new PrizeNotFoundError();
+  return deletePrizeWith(db(), id);
 }
 
 /**
@@ -238,19 +354,5 @@ export async function assignPrizeBatch(
     );
     return rows.map(toWinnerParticipant);
   }
-
-  const supabase = getSupabaseClient(true);
-  const { data, error } = await supabase
-    .rpc("assign_prize_batch", {
-      p_prize_id: prizeId,
-      p_participant_ids: participantIds,
-    })
-    .returns<ParticipantRow[]>();
-  if (error) throw mapPrizeError(error);
-
-  const byId = new Map((data ?? []).map((row) => [row.id, row]));
-  return participantIds.flatMap((id) => {
-    const row = byId.get(id);
-    return row ? [toWinnerParticipant(row)] : [];
-  });
+  return assignPrizeBatchWith(db(), prizeId, participantIds);
 }

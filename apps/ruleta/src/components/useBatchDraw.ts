@@ -15,9 +15,7 @@ import {
   beginConfirm,
   confirmErrorMessage,
   emptyBatchState,
-  type BatchAction,
   type BatchOf,
-  type BatchState,
 } from "@/lib/batchDrawState";
 import {
   normalizedCountDraft,
@@ -66,20 +64,15 @@ export type BatchDraw = {
   confirm: () => Promise<ConfirmResult>;
 };
 
-type State = BatchState<Prize, Participant>;
-type Action = BatchAction<Prize, Participant>;
-
-function reducer(state: State, action: Action): State {
-  return batchReducer(state, action);
-}
-
 /**
  * State of the batch reveal: open, replace a place, discard and confirm
  * (`/api/winners/batch`). The rules live in `lib/batchDrawState.ts`.
  */
 export function useBatchDraw(): BatchDraw {
-  const [state, dispatch] = useReducer(reducer, undefined, () =>
-    emptyBatchState<Prize, Participant>(),
+  const [state, dispatch] = useReducer(
+    batchReducer<Prize, Participant>,
+    undefined,
+    () => emptyBatchState<Prize, Participant>(),
   );
   // Synchronous guard: two clicks in the same frame both see `confirming`
   // still false, the ref does not.

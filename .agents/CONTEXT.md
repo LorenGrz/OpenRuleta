@@ -7,6 +7,7 @@ A self-hostable raffle toolkit, backed by Supabase. Two small Next.js apps that 
 ## Stack
 
 - package.json (pnpm) - scripts: build,dev,dev:form,dev:ruleta,format,format:check,lint,mock:reset,mock:seed,poster,test,typecheck
+- Node 24 (`.nvmrc`, `engines.node >=24`); pnpm from `packageManager`.
 
 ## Commands
 
@@ -19,6 +20,9 @@ See AGENTS.md for detected commands.
 
 ## Current state
 
+- CI (ADR 0003): `.github/workflows/ci.yml` runs `pnpm install --frozen-lockfile`,
+  typecheck, lint, test and build on every PR and push to `master`. No
+  `format:check`, no branch protection.
 - `pnpm dev` runs `scripts/dev.mjs`: one startup Supabase probe (`limit=0`); on failure both apps start with `OPENRULETA_MOCK_DB=1` and a console warning. `dev:form`/`dev:ruleta` skip the probe; no runtime/production fallback.
 - `apps/ruleta` has two app modes, chosen by `useAppMode` (`localStorage`
   `<slug>-ruleta-app-mode`) in `RuletaApp`: the raffle (`RuletaClient`) and the
@@ -35,31 +39,34 @@ See AGENTS.md for detected commands.
 - Raffle prize catalog (ADR 0004): table `prizes` + `participants.prize_id`
   (the `prize` text stays as a name snapshot), `remaining` computed from the
   winners. Core: `listPrizes`/`createPrize`/`updatePrize`/`deletePrize`/
-  `assignPrizeBatch` (`prize-catalog.ts`, codes in `prize-errors.ts`; the mock
-  store mirrors the SQL function `assign_prize_batch` and the `prizes` guard
-  trigger). Ruleta: `/api/prizes`, `POST /api/winners/batch`, rules in
-  `lib/prizeCatalog.ts`, `usePrizeCatalog` held by `RuletaClient`,
-  `PrizeCatalogModal` from the "Prizes" menu item. Strings under
-  `siteConfig.ruleta.prizeCatalog`. The mock store starts with it empty
-  (`pnpm mock:seed` loads the example prizes).
+  `assignPrizeBatch` (`prize-catalog.ts`, SQLSTATE codes in `prize-errors.ts`;
+  the mock store mirrors the SQL function `assign_prize_batch` and the
+  `prizes` guard trigger and must be kept in step with the SQL). Ruleta: route
+  handlers `api/prizes` and `api/winners/batch` (contracts in AGENTS.md),
+  body rules in `lib/prizeCatalog.ts`, client calls in `lib/api.ts`,
+  `usePrizeCatalog` held by `RuletaClient`, `PrizeCatalogModal` from the
+  "Prizes" menu item. The mock store starts with it empty (`pnpm mock:seed`
+  loads the example prizes).
 - Batch draw (catalog not empty): the draw bar picks a prize and N
   (`useBatchSetup`, default min(units left, pool); a "no prize from the list"
   option keeps the one-winner flow, untouched with an empty catalog). Spin
   draws with `lib/pickWinners.ts` (pure), the mode animates once to the first
   winner, then `BatchRevealModal` (one `BatchRevealCard` per slot) confirms all
   with `assignPrizeBatch`. Batch state (`Batch = { prize, slots }`, slots in
-  draw order, `null` = empty place) lives in `useBatchDraw`; strings under
-  `siteConfig.ruleta.batchDraw`. "Absent → redraw" on a card adds the
-  absentee to `skipIds` and redraws only that place (`lib/redrawSlot.ts`,
+  draw order, `null` = empty place) lives in `useBatchDraw`. "Absent →
+  redraw" on a card adds the absentee to `skipIds` and redraws only that place (`lib/redrawSlot.ts`,
   pure: excludes the batch and the absentees); with nobody left the place is
   empty and "Confirm all" sends the filled ones (disabled with none).
 - `WinnersModal` groups winners by catalog prize once one has a `prizeId`
   (`groupWinnersByPrize` in `lib/winnersByPrize.ts`): every prize in
   `sortOrder` with `quantity - remaining`/`quantity`, including prizes nobody
   won yet, then the free-text winners. The catalog reloads when the modal opens
-  and after an undo. The winners CSV adds a `sponsor` column
-  (`winnersCsvRows`).
+  and after an undo. `winnersCsvRows` builds the 6-column winners CSV
+  (with `sponsor`).
+- The SQL (`assign_prize_batch`, the guard trigger) has never run against a
+  real Supabase project, and the multi-prize UI has not been checked in a
+  browser (see `docs/plans/HANDOFF.md`).
 - Draw modes receive `DrawEntry[]` (`{ id, name }`); `Wheel` takes optional
   `fills`, `fullLabels` and `maxWidthClassName`.
 
-Last validated: 2026-10-30
+Last validated: 2026-11-29

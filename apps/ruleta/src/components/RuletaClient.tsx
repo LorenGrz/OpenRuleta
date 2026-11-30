@@ -118,8 +118,8 @@ type Props = {
 
 export function RuletaClient({ skipIds, setSkipIds }: Props) {
   const [participants, setParticipants] = useState<Participant[]>([]);
-  // Seeds the winner modal's prize field so the operator doesn't retype what
-  // is being raffled.
+  // Seeds the winner modal's prize field (empty catalog only) so the operator
+  // doesn't retype what is being raffled.
   const raffleTitle = useRaffleTitle();
 
   const [refreshing, setRefreshing] = useState(false);
@@ -807,7 +807,9 @@ export function RuletaClient({ skipIds, setSkipIds }: Props) {
         <WinnerModal
           winner={modalWinner}
           busy={busy}
-          defaultPrize={raffleTitle}
+          // With a catalog the free draw is "Other prize": the operator types
+          // it, the draw title would be a wrong guess. Without one, the title.
+          defaultPrize={prizeCatalog.prizes.length > 0 ? "" : raffleTitle}
           onConfirm={confirmWinner}
           onSpinAgain={removeAndReopen}
           onCancel={() => setModalWinner(null)}

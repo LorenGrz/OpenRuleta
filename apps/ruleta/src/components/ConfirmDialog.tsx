@@ -2,6 +2,7 @@
 
 import {
   useCallback,
+  useEffect,
   useId,
   useRef,
   useState,
@@ -142,8 +143,8 @@ type Request = { id: number; options: ConfirmOptions };
 
 /**
  * `const { confirm, dialog } = useConfirm()`; render `{dialog}` once, then
- * `if (!(await confirm({...}))) return;`. Resolves false on cancel, and when a
- * new request replaces one still open.
+ * `if (!(await confirm({...}))) return;`. Resolves false on cancel, when a
+ * new request replaces one still open, and when the owner unmounts.
  */
 export function useConfirm(): {
   confirm: (options: ConfirmOptions) => Promise<boolean>;
@@ -152,6 +153,15 @@ export function useConfirm(): {
 } {
   const [request, setRequest] = useState<Request | null>(null);
   const resolveRef = useRef<((ok: boolean) => void) | null>(null);
+
+  // A caller awaiting `confirm` never hangs when its owner unmounts.
+  useEffect(
+    () => () => {
+      resolveRef.current?.(false);
+      resolveRef.current = null;
+    },
+    [],
+  );
 
   const confirm = useCallback(
     (options: ConfirmOptions) =>

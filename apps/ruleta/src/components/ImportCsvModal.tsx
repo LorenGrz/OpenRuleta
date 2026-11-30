@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useId, useRef, useState, type ChangeEvent } from "react";
+import { useCallback, useId, useRef, useState, type ChangeEvent } from "react";
 
 import { siteConfig } from "@openruleta/config";
 import { MAX_IMPORT_ROWS } from "@openruleta/core";
@@ -17,6 +17,8 @@ import { fill } from "@/lib/fill";
 import { buttonClass } from "@/components/buttons";
 import { MODAL_BACKDROP, MODAL_TITLE, MODAL_PANEL } from "@/components/modal";
 
+import { useDialog } from "./useDialog";
+
 const m = siteConfig.ruleta.messages;
 const csv = siteConfig.ruleta.csv;
 
@@ -26,9 +28,6 @@ const PREVIEW_ERRORS = 20;
 // Position of each field in `csv.importHeaders`.
 const FIELD_HEADER_INDEX = { name: 0, email: 1, document: 2 } as const;
 
-const FOCUSABLE =
-  'button:not([disabled]), [href], input:not([disabled]), [tabindex]:not([tabindex="-1"])';
-
 type Props = {
   onClose: () => void;
   /** Sends the valid rows; rejects when the import fails. Marks the page busy. */
@@ -37,8 +36,9 @@ type Props = {
 
 /**
  * CSV import dialog: pick a file, review the preview (valid / repeated /
- * errors by line) and import. Esc closes it except while the import runs; Tab
- * is trapped inside and focus returns to the trigger on close.
+ * errors by line) and import. Keyboard through `useDialog` (Tab trapped, focus
+ * back to the trigger on close, in the dialog stack); Esc and a click outside
+ * close it except while the import runs.
  */
 export function ImportCsvModal({ onClose, onImport }: Props) {
   const titleId = useId();
@@ -59,40 +59,11 @@ export function ImportCsvModal({ onClose, onImport }: Props) {
   // Id of the latest file read: results of an older, slower read are dropped.
   const readIdRef = useRef(0);
 
-  useEffect(() => {
-    const previous =
-      document.activeElement instanceof HTMLElement
-        ? document.activeElement
-        : null;
-    pickRef.current?.focus();
-    return () => previous?.focus();
-  }, []);
-
-  useEffect(() => {
-    const onKey = (e: KeyboardEvent) => {
-      if (e.key === "Escape") {
-        e.stopPropagation();
-        if (!importing) onClose();
-        return;
-      }
-      if (e.key !== "Tab" || !dialogRef.current) return;
-      const items = Array.from(
-        dialogRef.current.querySelectorAll<HTMLElement>(FOCUSABLE),
-      );
-      if (items.length === 0) return;
-      const first = items[0];
-      const last = items[items.length - 1];
-      if (e.shiftKey && document.activeElement === first) {
-        e.preventDefault();
-        last.focus();
-      } else if (!e.shiftKey && document.activeElement === last) {
-        e.preventDefault();
-        first.focus();
-      }
-    };
-    window.addEventListener("keydown", onKey, true);
-    return () => window.removeEventListener("keydown", onKey, true);
-  }, [onClose, importing]);
+  // Esc closes the dialog except while the import runs.
+  const requestClose = useCallback(() => {
+    if (!importing) onClose();
+  }, [importing, onClose]);
+  useDialog(dialogRef, pickRef, requestClose);
 
   async function handleFile(e: ChangeEvent<HTMLInputElement>) {
     const input = e.target;
@@ -157,12 +128,7 @@ export function ImportCsvModal({ onClose, onImport }: Props) {
     !importing;
 
   return (
-    <div
-      onClick={() => {
-        if (!importing) onClose();
-      }}
-      className={MODAL_BACKDROP}
-    >
+    <div onClick={requestClose} className={MODAL_BACKDROP}>
       <div
         ref={dialogRef}
         role="dialog"
@@ -211,9 +177,7 @@ export function ImportCsvModal({ onClose, onImport }: Props) {
               aria-describedby={`${labelId} ${hintId}`}
               className={`max-w-full ${buttonClass("secondary")}`}
             >
-              <span className="truncate">
-                {fileName ?? m.importChooseFile}
-              </span>
+              <span className="truncate">{fileName ?? m.importChooseFile}</span>
             </button>
             <p id={hintId} className="mt-2 text-xs text-white/50">
               {m.importFileHint}

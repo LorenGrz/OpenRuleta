@@ -58,20 +58,32 @@ See AGENTS.md for detected commands.
   draw order, `null` = empty place) lives in `useBatchDraw`, over the pure
   reducer and guards of `lib/batchDrawState.ts` (double-confirm guard, a failed
   confirm keeps the reveal open, `planAbsent`); the draw bar's prize and N rules
-  are `resolveBatchSetup` in `lib/batchSetup.ts`. "Redraw" on a card (its
+  are `resolveBatchSetup` in `lib/batchSetup.ts`: a chosen prize that runs out
+  stays chosen (`soldOut`, Spin off, `soldOutHint` under the bar), and a
+  confirmed batch makes its prize the explicit choice. "Redraw" on a card (its
   winner is absent) adds the absentee to `skipIds` and redraws only that place (`lib/redrawSlot.ts`,
   pure: excludes the batch and the absentees); with nobody left the place is
   empty and "Confirm all" sends the filled ones (disabled with none).
 - `WinnersModal` groups winners by catalog prize once one has a `prizeId`
-  (`groupWinnersByPrize` in `lib/winnersByPrize.ts`): every prize in
-  `sortOrder` with `quantity - remaining`/`quantity`, including prizes nobody
-  won yet, then the free-text winners. The catalog reloads when the modal opens
+  (`groupWinnersByPrize` in `lib/winnersByPrize.ts`): prizes with winners in
+  `sortOrder` with `quantity - remaining`/`quantity`, then the free-text
+  winners, then one `notDrawnYet` line with the prizes nobody won yet. The catalog reloads when the modal opens
   and after an undo. `winnersCsvRows` builds the 6-column winners CSV
   (with `sponsor`).
 - The SQL (`assign_prize_batch`, the guard trigger) has never run against a
   real Supabase project, and the multi-prize UI has not been checked in a
   browser (see `docs/plans/HANDOFF.md`).
-- Shared wheel helpers: `lib/fill.ts` (config `{key}` placeholders),
+- Confirmations: `components/ConfirmDialog.tsx` (`ConfirmDialog` +
+  `useConfirm`, `await confirm({...})`, optional type-to-confirm word, rules
+  in `lib/confirmWord.ts`) replaces every `window.confirm` (delete one / all
+  participants, reset, undo win, delete catalog prize, restore prize-wheel
+  defaults). `useDialog` keeps a stack: only the topmost dialog handles Escape
+  and Tab. `window.prompt` is still used to edit a free-text prize.
+- The form API requires `consent: true` (`validateParticipant` with
+  `requireConsent`, 422 with a `consent` field error); the form shows it with
+  the other field errors. The CSV import does not ask for it.
+- Shared wheel helpers: `lib/fill.ts` (config `{key}` placeholders and
+  `plural(n, { one, other })`),
   `components/focusRing.ts` (`FOCUS_RING`), `lib/http.ts` (`isJson` for the
   JSON-only write routes). Catalog length limits and `cleanOptional` live once
   in core `prize-rules.ts`.

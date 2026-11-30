@@ -18,6 +18,7 @@ import {
   type BatchOf,
 } from "@/lib/batchDrawState";
 import {
+  choiceAfterConfirm,
   normalizedCountDraft,
   resolveBatchSetup,
   type BatchSetupState,
@@ -150,6 +151,8 @@ export type BatchSetup = {
   setCountValue: (value: string) => void;
   /** Rewrites the input with the N actually used (on blur). */
   normalizeCount: () => void;
+  /** After a confirmed batch: its prize becomes the choice, N back to its max. */
+  batchConfirmed: (drawnPrizeId: string | null) => void;
 };
 
 /**
@@ -172,9 +175,24 @@ export function useBatchSetup(prizes: Prize[], poolSize: number): BatchSetup {
     [],
   );
 
+  const batchConfirmed = useCallback(
+    (drawnPrizeId: string | null) =>
+      setState((s) => ({
+        choice: choiceAfterConfirm(s.choice, drawnPrizeId),
+        countDraft: null,
+      })),
+    [],
+  );
+
   function normalizeCount() {
     setState((s) => ({ ...s, countDraft: normalizedCountDraft(setup) }));
   }
 
-  return { ...setup, selectPrize, setCountValue, normalizeCount };
+  return {
+    ...setup,
+    selectPrize,
+    setCountValue,
+    normalizeCount,
+    batchConfirmed,
+  };
 }

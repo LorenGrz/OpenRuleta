@@ -75,6 +75,19 @@ export function resolveBatchSetup<P extends SetupPrize>(
 }
 
 /**
+ * The prize choice once a batch of `drawnPrizeId` is confirmed: the drawn
+ * prize becomes the explicit choice, so when the confirm used its last units
+ * it stays chosen (sold out, no spin) instead of the default jumping to the
+ * next prize with units left. Without a drawn prize the choice is kept.
+ */
+export function choiceAfterConfirm(
+  prevChoice: string | null,
+  drawnPrizeId: string | null,
+): string | null {
+  return drawnPrizeId ?? prevChoice;
+}
+
+/**
  * The N draft after the input loses focus: back to "follow the max" (null)
  * when N is invalid or equals the max, else the N actually used.
  */

@@ -364,7 +364,7 @@ export function RuletaClient({ skipIds, setSkipIds }: Props) {
   }
 
   async function confirmBatch() {
-    const drawnPrizeId = batchDraw.batch?.prize.id;
+    const drawnPrizeId = batchDraw.batch?.prize.id ?? null;
     const result = await batchDraw.confirm();
     if (result === "ignored") return;
     // Units left moved (or the stock was stale): refresh it either way.
@@ -374,10 +374,9 @@ export function RuletaClient({ skipIds, setSkipIds }: Props) {
       reload().catch(() => undefined);
       return;
     }
-    // The drawn prize becomes the explicit choice (N back to its max): once
-    // it runs out it stays chosen and blocks the spin instead of jumping to
-    // the next prize with units left.
-    if (drawnPrizeId) batchSetup.selectPrize(drawnPrizeId);
+    // The drawn prize becomes the explicit choice (`choiceAfterConfirm`):
+    // once it runs out it stays chosen and blocks the spin.
+    batchSetup.batchConfirmed(drawnPrizeId);
     setBusy(true);
     setLoadError(null);
     try {

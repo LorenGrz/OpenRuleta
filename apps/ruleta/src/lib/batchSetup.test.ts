@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 
 import {
+  choiceAfterConfirm,
   FREE_DRAW,
   normalizedCountDraft,
   resolveBatchSetup,
@@ -141,4 +142,25 @@ test("normalizedCountDraft: follows the max when N is invalid or equals it", () 
   assert.equal(normalizedCountDraft({ count: null, max: 5 }), null);
   assert.equal(normalizedCountDraft({ count: 5, max: 5 }), null);
   assert.equal(normalizedCountDraft({ count: 3, max: 5 }), "3");
+});
+
+test("choiceAfterConfirm: the drawn prize becomes the choice, else the choice is kept", () => {
+  assert.equal(choiceAfterConfirm(null, "a"), "a");
+  assert.equal(choiceAfterConfirm("b", "a"), "a");
+  assert.equal(choiceAfterConfirm("b", null), "b");
+  assert.equal(choiceAfterConfirm(null, null), null);
+});
+
+test("choiceAfterConfirm: a default prize that runs out on confirm stays chosen and sold out", () => {
+  // Before: nothing chosen, the default is "a" (first with units left).
+  const before = resolveBatchSetup([prize("a", 2), prize("b", 5)], 20, UNTOUCHED);
+  assert.equal(before.prize?.id, "a");
+  // Confirming the batch of "a" used its last 2 units.
+  const after = resolveBatchSetup([prize("a", 0), prize("b", 5)], 20, {
+    choice: choiceAfterConfirm(UNTOUCHED.choice, "a"),
+    countDraft: null,
+  });
+  assert.equal(after.prize?.id, "a");
+  assert.equal(after.soldOut, true);
+  assert.equal(after.count, null);
 });

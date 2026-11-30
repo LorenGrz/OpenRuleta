@@ -10,3 +10,15 @@ export function fill(
     template,
   );
 }
+
+/**
+ * Picks the config message for a count: `one` when `n` is 1, else `other`
+ * (then fill `{n}` with {@link fill}). Enough for the template's English and
+ * the forks' Spanish; a language with more plural forms needs Intl.PluralRules.
+ */
+export function plural(
+  n: number,
+  messages: { one: string; other: string },
+): string {
+  return n === 1 ? messages.one : messages.other;
+}

@@ -16,6 +16,7 @@ import {
   type PrizeDraftError,
 } from "@/lib/prizes";
 
+import { useConfirm } from "./ConfirmDialog";
 import { useDialog } from "./useDialog";
 import { FOCUS_RING } from "@/components/focusRing";
 import { fill } from "@/lib/fill";
@@ -67,6 +68,7 @@ export function PrizesEditorModal({
   const dialogRef = useRef<HTMLDivElement>(null);
   const firstRef = useRef<HTMLInputElement>(null);
   useDialog(dialogRef, firstRef, onClose);
+  const { confirm, dialog: confirmDialog } = useConfirm();
 
   const [draft, setDraft] = useState<DraftPrize[]>(() => toDraft(prizes));
   const validation = validatePrizeDraft(draft);
@@ -85,8 +87,14 @@ export function PrizesEditorModal({
     setDraft((rows) => rows.filter((r) => r.id !== id));
   }
 
-  function restore() {
-    if (!window.confirm(m.confirmRestore)) return;
+  async function restore() {
+    const ok = await confirm({
+      title: m.restoreDefaults,
+      message: m.confirmRestore,
+      confirmLabel: m.restoreDefaults,
+      cancelLabel: m.cancel,
+    });
+    if (!ok) return;
     // Only the draft changes; nothing is stored until "Save".
     setDraft(toDraft(defaults));
   }
@@ -241,6 +249,7 @@ export function PrizesEditorModal({
           </button>
         </footer>
       </div>
+      {confirmDialog}
     </div>
   );
 }

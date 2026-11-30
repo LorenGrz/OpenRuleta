@@ -17,6 +17,7 @@ import { Wordmark } from "@openruleta/ui";
 
 import { AppModeToggle } from "@/components/AppModeToggle";
 import { BatchRevealModal } from "@/components/BatchRevealModal";
+import { useConfirm } from "@/components/ConfirmDialog";
 import { CollaboratorCarousel } from "@/components/CollaboratorCarousel";
 import { DrawModeSelector } from "@/components/draw/DrawModeSelector";
 import { getDrawMode } from "@/components/draw/registry";
@@ -59,7 +60,7 @@ import {
   type Participant,
   type Prize,
 } from "@/lib/api";
-import { fill } from "@/lib/fill";
+import { fill, plural } from "@/lib/fill";
 import { buttonClass } from "@/components/buttons";
 import { FOCUS_RING } from "@/components/focusRing";
 import { NumberStepper } from "@/components/NumberStepper";
@@ -162,6 +163,8 @@ export function RuletaClient({ skipIds, setSkipIds }: Props) {
   } | null>(null);
   const sound = useSoundEngine(soundOn);
   const reducedMotion = useReducedMotion();
+  // Every destructive action asks through the wheel's own dialog.
+  const { confirm, dialog: confirmDialog, open: confirmOpen } = useConfirm();
 
   const winners = useMemo(
     () =>
@@ -308,6 +311,7 @@ export function RuletaClient({ skipIds, setSkipIds }: Props) {
     showWinners ||
     showImport ||
     showPrizeCatalog ||
+    confirmOpen ||
     notification.state.status !== "idle";
   useEffect(() => {
     if (overlayOpen) return;
@@ -436,6 +440,14 @@ export function RuletaClient({ skipIds, setSkipIds }: Props) {
 
   async function undoWinner(id: string) {
     if (busy) return;
+    const name = winners.find((w) => w.id === id)?.name ?? "";
+    const ok = await confirm({
+      title: m.undoWinner,
+      message: fill(m.confirmUndo, { name }),
+      confirmLabel: m.undoWinner,
+      danger: true,
+    });
+    if (!ok) return;
     setBusy(true);
     try {
       await undoWinnerApi(id);
@@ -451,7 +463,13 @@ export function RuletaClient({ skipIds, setSkipIds }: Props) {
 
   async function deleteParticipant(id: string, name: string) {
     if (deletingId || busy) return;
-    if (!window.confirm(fill(m.confirmDelete, { name }))) return;
+    const ok = await confirm({
+      title: m.deleteEntry,
+      message: fill(m.confirmDelete, { name }),
+      confirmLabel: m.deleteEntry,
+      danger: true,
+    });
+    if (!ok) return;
     setDeletingId(id);
     try {
       await deleteParticipantApi(id);
@@ -472,7 +490,17 @@ export function RuletaClient({ skipIds, setSkipIds }: Props) {
     if (deletingAll || busy) return;
     const n = participants.length;
     if (n === 0) return;
-    if (!window.confirm(fill(m.confirmDeleteAll, { n: String(n) }))) return;
+    const ok = await confirm({
+      title: m.deleteAll,
+      message: fill(m.confirmDeleteAll, { n: String(n) }),
+      confirmLabel: m.deleteAll,
+      danger: true,
+      typeToConfirm: {
+        word: m.deleteAllConfirmWord,
+        label: fill(m.deleteAllConfirmLabel, { word: m.deleteAllConfirmWord }),
+      },
+    });
+    if (!ok) return;
     setDeletingAll(true);
     try {
       await deleteAllApi();
@@ -523,11 +551,24 @@ export function RuletaClient({ skipIds, setSkipIds }: Props) {
 
   async function resetRound() {
     if (busy) return;
-    const msg =
-      winners.length > 0
-        ? fill(m.confirmResetWithWinners, { n: String(winners.length) })
+    const n = winners.length;
+    const message =
+      n > 0
+        ? fill(
+            plural(n, {
+              one: m.confirmResetWithWinnersOne,
+              other: m.confirmResetWithWinners,
+            }),
+            { n: String(n) },
+          )
         : m.confirmReset;
-    if (!window.confirm(msg)) return;
+    const ok = await confirm({
+      title: m.resetDraw,
+      message,
+      confirmLabel: m.resetDraw,
+      danger: n > 0,
+    });
+    if (!ok) return;
     setBusy(true);
     try {
       await resetWinnersApi();
@@ -827,6 +868,8 @@ export function RuletaClient({ skipIds, setSkipIds }: Props) {
       )}
 
       {showQr && <QrOverlay onClose={() => setShowQr(false)} />}
+
+      {confirmDialog}
     </div>
   );
 }

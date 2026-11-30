@@ -153,6 +153,7 @@ export type PrizeWheelConfig = {
     save: string;
     cancel: string;
     restoreDefaults: string;
+    /** Confirm dialog of "Restore defaults" (title and button reuse `restoreDefaults`). */
     confirmRestore: string;
     /** Placeholder: {max}. */
     errorNameTooLong: string;
@@ -224,7 +225,7 @@ export type PrizeCatalogConfig = {
     saving: string;
     cancel: string;
     close: string;
-    /** confirm() before deleting. Placeholder: {name}. */
+    /** Confirm dialog before deleting (title and button reuse `delete`). Placeholder: {name}. */
     confirmDelete: string;
     /** Client-side validation. */
     errorNameRequired: string;
@@ -488,11 +489,24 @@ export type SiteConfig = {
       /** Accessible name of a winner's undo button. Placeholder: {name}. */
       undoWinnerAriaLabel: string;
       editPrizePrompt: string;
-      /** confirm() dialogs — {name} / {n} are substituted. */
+      /**
+       * The wheel's confirm dialog (`ConfirmDialog`); {name} / {n} / {word}
+       * are substituted. Titles and confirm buttons reuse `deleteEntry`,
+       * `deleteAll`, `resetDraw` and `undoWinner`.
+       */
+      confirmCancel: string;
       confirmDelete: string;
       confirmDeleteAll: string;
+      /** Word to type before "Delete all participants" is enabled. */
+      deleteAllConfirmWord: string;
+      /** Label of that input. Placeholder: {word}. */
+      deleteAllConfirmLabel: string;
+      /** Reset with one winner; `confirmResetWithWinners` is the plural ({n}). */
+      confirmResetWithWinnersOne: string;
       confirmResetWithWinners: string;
       confirmReset: string;
+      /** Before undoing a win. Placeholder: {name}. */
+      confirmUndo: string;
       /** Load / write errors surfaced under the wheel. */
       loadFailed: string;
       confirmFailed: string;
@@ -912,12 +926,19 @@ export const siteConfig = defineSiteConfig({
       undoWinner: "Undo win",
       undoWinnerAriaLabel: "Undo win: {name}",
       editPrizePrompt: "Prize for {name}:",
+      confirmCancel: "Cancel",
       confirmDelete: "Remove {name} from the database? This cannot be undone.",
       confirmDeleteAll:
-        "You are about to DELETE all {n} participants. This cannot be undone. Are you sure?",
+        "You are about to delete all {n} participants. This cannot be undone.",
+      deleteAllConfirmWord: "DELETE",
+      deleteAllConfirmLabel: "Type {word} to confirm",
+      confirmResetWithWinnersOne:
+        "This puts 1 winner back in the pool. Are you sure?",
       confirmResetWithWinners:
-        "This puts {n} winner(s) back in the pool. Are you sure?",
+        "This puts {n} winners back in the pool. Are you sure?",
       confirmReset: "Reset the draw?",
+      confirmUndo:
+        "Put {name} back in the pool? Their prize is given back to the list.",
       loadFailed: "Could not load the list.",
       confirmFailed: "Could not confirm the winner. Try again.",
       reloadFailed:

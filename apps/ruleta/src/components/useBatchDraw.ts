@@ -136,6 +136,8 @@ export function useBatchDraw(): BatchDraw {
 export type BatchSetup = {
   /** Prize the next spin draws, or null for the single-winner free draw. */
   prize: Prize | null;
+  /** The chosen prize has no units left: it stays chosen and blocks the spin. */
+  soldOut: boolean;
   /** Value of the prize `<select>`: a prize id or `FREE_DRAW`. */
   selectValue: string;
   /** Most winners the next spin can draw: min(units left, pool). */
@@ -148,8 +150,6 @@ export type BatchSetup = {
   setCountValue: (value: string) => void;
   /** Rewrites the input with the N actually used (on blur). */
   normalizeCount: () => void;
-  /** Back to the default N (the max). */
-  resetCount: () => void;
 };
 
 /**
@@ -171,14 +171,10 @@ export function useBatchSetup(prizes: Prize[], poolSize: number): BatchSetup {
     (value: string) => setState((s) => ({ ...s, countDraft: value })),
     [],
   );
-  const resetCount = useCallback(
-    () => setState((s) => ({ ...s, countDraft: null })),
-    [],
-  );
 
   function normalizeCount() {
     setState((s) => ({ ...s, countDraft: normalizedCountDraft(setup) }));
   }
 
-  return { ...setup, selectPrize, setCountValue, normalizeCount, resetCount };
+  return { ...setup, selectPrize, setCountValue, normalizeCount };
 }

@@ -64,23 +64,51 @@ test("resolveBatchSetup: follows the chosen prize while it has units left", () =
   assert.equal(setup.count, 2);
 });
 
-test("resolveBatchSetup: a chosen prize that runs out falls back to the first with stock", () => {
+test("resolveBatchSetup: a chosen prize that runs out stays chosen and blocks the spin", () => {
   const prizes = [prize("a", 3), prize("b", 0), prize("c", 1)];
   const setup = resolveBatchSetup(prizes, 20, {
     choice: "b",
     countDraft: null,
   });
-  assert.equal(setup.prize?.id, "a");
-  assert.equal(setup.selectValue, "a");
+  assert.equal(setup.prize?.id, "b");
+  assert.equal(setup.selectValue, "b");
+  assert.equal(setup.soldOut, true);
+  assert.equal(setup.max, 0);
+  assert.equal(setup.count, null);
 });
 
-test("resolveBatchSetup: falls back to the free draw when no prize has stock", () => {
-  const prizes = [prize("a", 0), prize("b", 0)];
-  const setup = resolveBatchSetup(prizes, 20, {
+test("resolveBatchSetup: a sold-out choice ignores a typed N", () => {
+  const setup = resolveBatchSetup([prize("a", 0), prize("b", 4)], 20, {
+    choice: "a",
+    countDraft: "2",
+  });
+  assert.equal(setup.prize?.id, "a");
+  assert.equal(setup.count, null);
+});
+
+test("resolveBatchSetup: a prize with units left is not sold out", () => {
+  const setup = resolveBatchSetup([prize("a", 3)], 20, {
     choice: "a",
     countDraft: null,
   });
+  assert.equal(setup.soldOut, false);
+});
+
+test("resolveBatchSetup: a chosen prize no longer in the catalog falls back to the default", () => {
+  const prizes = [prize("a", 0), prize("b", 2)];
+  const setup = resolveBatchSetup(prizes, 20, {
+    choice: "deleted",
+    countDraft: null,
+  });
+  assert.equal(setup.prize?.id, "b");
+  assert.equal(setup.soldOut, false);
+});
+
+test("resolveBatchSetup: with nothing chosen, falls back to the free draw when no prize has stock", () => {
+  const prizes = [prize("a", 0), prize("b", 0)];
+  const setup = resolveBatchSetup(prizes, 20, UNTOUCHED);
   assert.equal(setup.prize, null);
+  assert.equal(setup.soldOut, false);
   assert.equal(setup.selectValue, FREE_DRAW);
   assert.equal(setup.max, 0);
   assert.equal(setup.count, null);
@@ -89,6 +117,7 @@ test("resolveBatchSetup: falls back to the free draw when no prize has stock", (
 test("resolveBatchSetup: an empty catalog is the free draw", () => {
   const setup = resolveBatchSetup([], 20, UNTOUCHED);
   assert.equal(setup.prize, null);
+  assert.equal(setup.soldOut, false);
   assert.equal(setup.selectValue, FREE_DRAW);
 });
 

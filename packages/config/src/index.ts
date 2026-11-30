@@ -275,6 +275,11 @@ export type BatchDrawConfig = {
     prizeOption: string;
     /** Option of a prize with nothing left (disabled). Placeholder: {name}. */
     soldOutOption: string;
+    /**
+     * Under the draw bar while the chosen prize has nothing left (it stays
+     * chosen and Spin is off until another prize is picked). Placeholder: {name}.
+     */
+    soldOutHint: string;
     /** Label of the N input (also names its − / + buttons). */
     countLabel: string;
     /** Reveal heading. Placeholders: {prize}, {n}. */
@@ -807,6 +812,7 @@ export const siteConfig = defineSiteConfig({
         freeOption: "Other prize",
         prizeOption: "{name} ({left} left)",
         soldOutOption: "{name} (none left)",
+        soldOutHint: "{name} has none left. Pick another prize to keep drawing.",
         countLabel: "Winners",
         revealHeading: "{prize}: {n} winners",
         revealHeadingOne: "{prize}: 1 winner",

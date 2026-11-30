@@ -255,6 +255,8 @@ export function RuletaClient({ skipIds, setSkipIds }: Props) {
     !busy &&
     (batchSetup.prize === null || batchSetup.count !== null);
   const noParticipants = participants.length === 0;
+  // A chosen catalog prize with no units left: it stays chosen, Spin is off.
+  const soldOutPrize = batchSetup.soldOut ? batchSetup.prize : null;
   const poolEmpty = activePool.length === 0 && !noParticipants;
   // Winners / reset show from the first winner or absentee of the round.
   const hasRoundActions = winners.length > 0 || skipIds.size > 0;
@@ -358,6 +360,7 @@ export function RuletaClient({ skipIds, setSkipIds }: Props) {
   }
 
   async function confirmBatch() {
+    const drawnPrizeId = batchDraw.batch?.prize.id;
     const result = await batchDraw.confirm();
     if (result === "ignored") return;
     // Units left moved (or the stock was stale): refresh it either way.
@@ -367,7 +370,10 @@ export function RuletaClient({ skipIds, setSkipIds }: Props) {
       reload().catch(() => undefined);
       return;
     }
-    batchSetup.resetCount();
+    // The drawn prize becomes the explicit choice (N back to its max): once
+    // it runs out it stays chosen and blocks the spin instead of jumping to
+    // the next prize with units left.
+    if (drawnPrizeId) batchSetup.selectPrize(drawnPrizeId);
     setBusy(true);
     setLoadError(null);
     try {
@@ -661,7 +667,7 @@ export function RuletaClient({ skipIds, setSkipIds }: Props) {
                           <option value={FREE_DRAW}>{bm.freeOption}</option>
                         </select>
                       </label>
-                      {batchSetup.prize && (
+                      {batchSetup.prize && !batchSetup.soldOut && (
                         <div className="flex flex-none flex-col gap-1 text-left">
                           <label
                             htmlFor={countInputId}
@@ -722,8 +728,13 @@ export function RuletaClient({ skipIds, setSkipIds }: Props) {
                 </div>
               </div>
 
-              {(poolEmpty || noParticipants || loadError) && (
+              {(soldOutPrize || poolEmpty || noParticipants || loadError) && (
                 <div className="flex flex-wrap justify-center gap-x-3 gap-y-1 text-sm">
+                  {soldOutPrize && (
+                    <p className="text-tint">
+                      {fill(bm.soldOutHint, { name: soldOutPrize.name })}
+                    </p>
+                  )}
                   {poolEmpty && <p className="text-white/50">{m.poolEmpty}</p>}
                   {noParticipants && (
                     <p className="text-white/50">{m.noParticipants}</p>

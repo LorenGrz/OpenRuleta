@@ -18,6 +18,8 @@ export type BatchSetupState = {
 export type ResolvedBatchSetup<P extends SetupPrize> = {
   /** Prize the next spin draws, or null for the single-winner free draw. */
   prize: P | null;
+  /** The prize is chosen but has no units left: nothing can be drawn (no spin). */
+  soldOut: boolean;
   /** Value of the prize `<select>`: a prize id or {@link FREE_DRAW}. */
   selectValue: string;
   /** Most winners the next spin can draw: min(units left, pool); 0 without a prize. */
@@ -30,9 +32,11 @@ export type ResolvedBatchSetup<P extends SetupPrize> = {
 
 /**
  * Resolves the draw bar:
- * - The prize is the chosen one while it has units left; otherwise (nothing
- *   chosen yet, or the chosen one ran out) the first prize with units left,
- *   and the free draw when none has any. {@link FREE_DRAW} always wins.
+ * - The prize is the chosen one, even when it ran out (`soldOut`: it stays
+ *   chosen and blocks the spin, it never jumps to another prize by itself).
+ *   With nothing chosen yet (or a chosen prize no longer in the catalog) it is
+ *   the first prize with units left, and the free draw when none has any.
+ *   {@link FREE_DRAW} always wins.
  * - `max` = min(units left, pool size).
  * - N defaults to `max`; a typed N above `max` is capped to it; an empty,
  *   zero, negative or decimal N gives `count: null`.
@@ -43,12 +47,14 @@ export function resolveBatchSetup<P extends SetupPrize>(
   state: BatchSetupState,
 ): ResolvedBatchSetup<P> {
   const { choice, countDraft } = state;
-  const available = prizes.filter((p) => p.remaining > 0);
   const chosen =
     choice !== null && choice !== FREE_DRAW
-      ? available.find((p) => p.id === choice)
+      ? prizes.find((p) => p.id === choice)
       : undefined;
-  const prize = choice === FREE_DRAW ? null : (chosen ?? available[0] ?? null);
+  const firstAvailable = prizes.find((p) => p.remaining > 0);
+  const prize =
+    choice === FREE_DRAW ? null : (chosen ?? firstAvailable ?? null);
+  const soldOut = prize !== null && prize.remaining <= 0;
   const max = prize ? Math.max(0, Math.min(prize.remaining, poolSize)) : 0;
 
   // Number("") is 0, so an empty input is invalid too.
@@ -60,6 +66,7 @@ export function resolveBatchSetup<P extends SetupPrize>(
 
   return {
     prize,
+    soldOut,
     selectValue: prize?.id ?? FREE_DRAW,
     max,
     countValue: countDraft ?? String(max),

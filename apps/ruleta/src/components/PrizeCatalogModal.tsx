@@ -26,6 +26,7 @@ import {
   type CatalogFieldError,
 } from "@/lib/prizeCatalog";
 
+import { useConfirm } from "./ConfirmDialog";
 import type { PrizeCatalog } from "./usePrizeCatalog";
 import { useDialog } from "./useDialog";
 import { MODAL_BACKDROP, MODAL_PANEL, MODAL_TITLE } from "@/components/modal";
@@ -274,6 +275,7 @@ export function PrizeCatalogModal({ catalog, onClose }: Props) {
     if (!busy) onClose();
   }, [busy, onClose]);
   useDialog(dialogRef, closeRef, requestClose);
+  const { confirm, dialog: confirmDialog } = useConfirm();
 
   function startEditing(next: Editing) {
     if (busy) return;
@@ -314,7 +316,14 @@ export function PrizeCatalogModal({ catalog, onClose }: Props) {
 
   async function remove(prize: Prize) {
     if (busy) return;
-    if (!window.confirm(fill(m.confirmDelete, { name: prize.name }))) return;
+    const ok = await confirm({
+      title: m.delete,
+      message: fill(m.confirmDelete, { name: prize.name }),
+      confirmLabel: m.delete,
+      cancelLabel: m.cancel,
+      danger: true,
+    });
+    if (!ok) return;
     setDeletingId(prize.id);
     setRowError(null);
     try {
@@ -482,6 +491,7 @@ export function PrizeCatalogModal({ catalog, onClose }: Props) {
           </button>
         </footer>
       </div>
+      {confirmDialog}
     </div>
   );
 }

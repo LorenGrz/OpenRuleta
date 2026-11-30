@@ -7,11 +7,12 @@ import {
   validateParticipant,
 } from "@openruleta/core";
 
+import { FORM_PARTICIPANT_RULES } from "@/lib/participantRules";
+
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 
 const m = siteConfig.form.messages;
-const doc = siteConfig.form.docField;
 
 export async function POST(request: Request) {
   let body: unknown;
@@ -39,15 +40,9 @@ export async function POST(request: Request) {
     );
   }
 
-  const result = validateParticipant(raw, {
-    nameMinLength: siteConfig.form.nameMinLength,
-    docField: { enabled: doc.enabled, pattern: doc.pattern },
-    messages: {
-      nameError: m.nameError,
-      emailError: m.emailError,
-      docError: m.docError,
-    },
-  });
+  // Consent is checked here too, not only by the checkbox: a direct POST
+  // without `consent: true` is a 422 with a `consent` field error.
+  const result = validateParticipant(raw, FORM_PARTICIPANT_RULES);
   if (!result.ok) {
     return NextResponse.json(
       { error: m.invalidData, fields: result.errors },

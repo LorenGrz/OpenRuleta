@@ -63,6 +63,11 @@ export type PosterConfig = {
   font?: string;
   /** Put the logo on a white card (for dark logos on a dark background). Default true. */
   logoCard?: boolean;
+  /**
+   * CSS background of the sponsor chips (logo and name-only). Default "#fff";
+   * name-only chips write in `ink`, so keep it light.
+   */
+  chipBackground?: string;
 };
 
 /**
@@ -153,6 +158,7 @@ export type PrizeWheelConfig = {
     save: string;
     cancel: string;
     restoreDefaults: string;
+    /** Confirm dialog of "Restore defaults" (title and button reuse `restoreDefaults`). */
     confirmRestore: string;
     /** Placeholder: {max}. */
     errorNameTooLong: string;
@@ -224,7 +230,7 @@ export type PrizeCatalogConfig = {
     saving: string;
     cancel: string;
     close: string;
-    /** confirm() before deleting. Placeholder: {name}. */
+    /** Confirm dialog before deleting (title and button reuse `delete`). Placeholder: {name}. */
     confirmDelete: string;
     /** Client-side validation. */
     errorNameRequired: string;
@@ -275,6 +281,11 @@ export type BatchDrawConfig = {
     prizeOption: string;
     /** Option of a prize with nothing left (disabled). Placeholder: {name}. */
     soldOutOption: string;
+    /**
+     * Under the draw bar while the chosen prize has nothing left (it stays
+     * chosen and Spin is off until another prize is picked). Placeholder: {name}.
+     */
+    soldOutHint: string;
     /** Label of the N input (also names its − / + buttons). */
     countLabel: string;
     /** Reveal heading. Placeholders: {prize}, {n}. */
@@ -422,8 +433,11 @@ export type SiteConfig = {
     winnersByPrize: {
       /** Group heading. Placeholders: {name}, {delivered}, {quantity}. */
       groupHeading: string;
-      /** A catalog prize nobody has won yet. */
-      groupEmpty: string;
+      /**
+       * One line, after the winners, listing the catalog prizes nobody has
+       * won yet (comma-separated). Placeholder: {names}.
+       */
+      notDrawnYet: string;
       /** Heading of the winners with a free-text prize. Placeholder: {n}. */
       uncatalogedHeading: string;
     };
@@ -483,11 +497,26 @@ export type SiteConfig = {
       /** Accessible name of a winner's undo button. Placeholder: {name}. */
       undoWinnerAriaLabel: string;
       editPrizePrompt: string;
-      /** confirm() dialogs — {name} / {n} are substituted. */
+      /**
+       * The wheel's confirm dialog (`ConfirmDialog`); {name} / {n} / {word}
+       * are substituted. Titles and confirm buttons reuse `deleteEntry`,
+       * `deleteAll`, `resetDraw` and `undoWinner`.
+       */
+      confirmCancel: string;
       confirmDelete: string;
       confirmDeleteAll: string;
+      /** Word to type before "Delete all participants" is enabled. */
+      deleteAllConfirmWord: string;
+      /** Label of that input. Placeholder: {word}. */
+      deleteAllConfirmLabel: string;
+      /** Reset with one winner; `confirmResetWithWinners` is the plural ({n}). */
+      confirmResetWithWinnersOne: string;
       confirmResetWithWinners: string;
       confirmReset: string;
+      /** Before undoing a win of a catalog prize (its unit goes back). Placeholder: {name}. */
+      confirmUndo: string;
+      /** Before undoing a win with a free-text prize (or none). Placeholder: {name}. */
+      confirmUndoFree: string;
       /** Load / write errors surfaced under the wheel. */
       loadFailed: string;
       confirmFailed: string;
@@ -537,6 +566,8 @@ export type SiteConfig = {
       /** CSV import modal. {n} / {line} / {reason} / {columns} are substituted. */
       importHeading: string;
       importFileLabel: string;
+      /** The file button before a file is picked (then it shows the file name). */
+      importChooseFile: string;
       importFileHint: string;
       importDownloadTemplate: string;
       importReading: string;
@@ -552,6 +583,8 @@ export type SiteConfig = {
       importMoreErrors: string;
       importButton: string;
       importing: string;
+      /** The main button once the import is done. */
+      importClose: string;
       importDone: string;
       importFailed: string;
       /** Import route-handler error bodies. */
@@ -594,6 +627,7 @@ export const siteConfig = defineSiteConfig({
     accent: "rgba(255,255,255,.14)",
     font: "Montserrat",
     logoCard: true,
+    chipBackground: "#fff",
   },
 
   form: {
@@ -807,6 +841,7 @@ export const siteConfig = defineSiteConfig({
         freeOption: "Other prize",
         prizeOption: "{name} ({left} left)",
         soldOutOption: "{name} (none left)",
+        soldOutHint: "{name} has none left. Pick another prize to keep drawing.",
         countLabel: "Winners",
         revealHeading: "{prize}: {n} winners",
         revealHeadingOne: "{prize}: 1 winner",
@@ -848,7 +883,7 @@ export const siteConfig = defineSiteConfig({
     },
     winnersByPrize: {
       groupHeading: "{name} · {delivered}/{quantity}",
-      groupEmpty: "Not drawn yet.",
+      notDrawnYet: "Not drawn yet: {names}",
       uncatalogedHeading: "Other winners · {n}",
     },
     email: {
@@ -906,12 +941,20 @@ export const siteConfig = defineSiteConfig({
       undoWinner: "Undo win",
       undoWinnerAriaLabel: "Undo win: {name}",
       editPrizePrompt: "Prize for {name}:",
+      confirmCancel: "Cancel",
       confirmDelete: "Remove {name} from the database? This cannot be undone.",
       confirmDeleteAll:
-        "You are about to DELETE all {n} participants. This cannot be undone. Are you sure?",
+        "You are about to delete all {n} participants. This cannot be undone.",
+      deleteAllConfirmWord: "DELETE",
+      deleteAllConfirmLabel: "Type {word} to confirm",
+      confirmResetWithWinnersOne:
+        "This puts 1 winner back in the pool. Are you sure?",
       confirmResetWithWinners:
-        "This puts {n} winner(s) back in the pool. Are you sure?",
+        "This puts {n} winners back in the pool. Are you sure?",
       confirmReset: "Reset the draw?",
+      confirmUndo:
+        "Put {name} back in the pool? Their prize is given back to the list.",
+      confirmUndoFree: "Put {name} back in the pool?",
       loadFailed: "Could not load the list.",
       confirmFailed: "Could not confirm the winner. Try again.",
       reloadFailed:
@@ -955,6 +998,7 @@ export const siteConfig = defineSiteConfig({
       notifyRouteFailed: "Could not send the email.",
       importHeading: "Import participants from CSV",
       importFileLabel: "CSV file (max. 5 MB)",
+      importChooseFile: "Choose a CSV file",
       importFileHint:
         "Columns: name, email and document. Emails already registered are skipped.",
       importDownloadTemplate: "Download template",
@@ -971,6 +1015,7 @@ export const siteConfig = defineSiteConfig({
       importMoreErrors: "…and {n} more",
       importButton: "Import {n}",
       importing: "Importing…",
+      importClose: "Close",
       importDone:
         "Done: {inserted} imported, {duplicates} already existed, {invalid} rejected.",
       importFailed:

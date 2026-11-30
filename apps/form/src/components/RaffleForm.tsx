@@ -11,6 +11,7 @@ import {
 import { Wordmark } from "@openruleta/ui";
 
 import { submitParticipant } from "@/lib/api";
+import { FORM_PARTICIPANT_RULES } from "@/lib/participantRules";
 
 type Fields = { name: string; email: string; document: string };
 // Only the last 3 characters of the document are kept on the device.
@@ -63,30 +64,32 @@ export function RaffleForm() {
     if (errors[key]) setErrors((e) => ({ ...e, [key]: undefined }));
   }
 
+  function updateTerms(checked: boolean) {
+    setTerms(checked);
+    if (errors.consent) setErrors((e) => ({ ...e, consent: undefined }));
+  }
+
   async function handleSubmit(event: React.FormEvent) {
     event.preventDefault();
     setFormError(null);
 
-    const result = validateParticipant(fields, {
-      nameMinLength: siteConfig.form.nameMinLength,
-      docField: { enabled: doc.enabled, pattern: doc.pattern },
-      messages: {
-        nameError: m.nameError,
-        emailError: m.emailError,
-        docError: m.docError,
-      },
-    });
+    // Same rules as the API, consent included, so an empty form shows every
+    // error at once (the consent one under its checkbox).
+    const result = validateParticipant(
+      { ...fields, consent: terms },
+      FORM_PARTICIPANT_RULES,
+    );
     if (!result.ok) {
       setErrors(result.errors);
       return;
     }
-    if (!terms) {
-      setFormError(m.termsRequired);
-      return;
-    }
 
     setSubmitting(true);
-    const res = await submitParticipant({ ...result.data, website });
+    const res = await submitParticipant({
+      ...result.data,
+      consent: true,
+      website,
+    });
     setSubmitting(false);
 
     if (res.ok) {
@@ -185,15 +188,29 @@ export function RaffleForm() {
           </Field>
         )}
 
-        <label className="flex items-start gap-2.5 text-xs text-slate-600">
-          <input
-            type="checkbox"
-            checked={terms}
-            onChange={(e) => setTerms(e.target.checked)}
-            className="mt-0.5 h-4 w-4 rounded border-input-border text-primary focus:ring-primary"
-          />
-          <span>{m.consent}</span>
-        </label>
+        <div className="flex flex-col gap-1.5">
+          <label className="flex items-start gap-2.5 text-xs text-slate-600">
+            <input
+              type="checkbox"
+              checked={terms}
+              onChange={(e) => updateTerms(e.target.checked)}
+              aria-invalid={errors.consent ? true : undefined}
+              aria-describedby={
+                errors.consent ? `${uid}-consent-error` : undefined
+              }
+              className="mt-0.5 h-4 w-4 rounded border-input-border text-primary focus:ring-primary"
+            />
+            <span>{m.consent}</span>
+          </label>
+          {errors.consent && (
+            <span
+              id={`${uid}-consent-error`}
+              className="text-sm font-medium text-error"
+            >
+              {errors.consent}
+            </span>
+          )}
+        </div>
 
         {formError && (
           <p

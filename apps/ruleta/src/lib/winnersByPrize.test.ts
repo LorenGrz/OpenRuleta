@@ -35,25 +35,61 @@ function winner(
 
 // ── groupWinnersByPrize ────────────────────────────────────────────────────
 
-test("groupWinnersByPrize: one group per catalog prize, ordered by sortOrder", () => {
+test("groupWinnersByPrize: prizes with winners first, ordered by sortOrder", () => {
   const prizes = [
     prize({ id: "b", sortOrder: 2 }),
     prize({ id: "a", sortOrder: 1 }),
     prize({ id: "c", sortOrder: 3 }),
+    prize({ id: "d", sortOrder: 0 }),
   ];
-  const { groups } = groupWinnersByPrize([], prizes);
+  const winners = [
+    winner({ id: "1", prizeId: "c" }),
+    winner({ id: "2", prizeId: "a" }),
+    winner({ id: "3", prizeId: "b" }),
+  ];
+  const { groups, notDrawn } = groupWinnersByPrize(winners, prizes);
   assert.deepEqual(
     groups.map((g) => g.prize.id),
     ["a", "b", "c"],
+  );
+  assert.deepEqual(
+    notDrawn.map((p) => p.id),
+    ["d"],
   );
 });
 
 test("groupWinnersByPrize: keeps the given order for prizes with the same sortOrder", () => {
   const prizes = [prize({ id: "x" }), prize({ id: "y" }), prize({ id: "z" })];
-  const { groups } = groupWinnersByPrize([], prizes);
+  const winners = [
+    winner({ id: "1", prizeId: "z" }),
+    winner({ id: "2", prizeId: "x" }),
+  ];
+  const { groups, notDrawn } = groupWinnersByPrize(winners, prizes);
   assert.deepEqual(
     groups.map((g) => g.prize.id),
-    ["x", "y", "z"],
+    ["x", "z"],
+  );
+  assert.deepEqual(
+    notDrawn.map((p) => p.id),
+    ["y"],
+  );
+});
+
+test("groupWinnersByPrize: prizes nobody won yet go to notDrawn, in sortOrder", () => {
+  const prizes = [
+    prize({ id: "late", sortOrder: 5 }),
+    prize({ id: "won", sortOrder: 9 }),
+    prize({ id: "early", sortOrder: 1 }),
+  ];
+  const winners = [winner({ id: "1", prizeId: "won" })];
+  const { groups, notDrawn } = groupWinnersByPrize(winners, prizes);
+  assert.deepEqual(
+    groups.map((g) => g.prize.id),
+    ["won"],
+  );
+  assert.deepEqual(
+    notDrawn.map((p) => p.id),
+    ["early", "late"],
   );
 });
 
@@ -85,12 +121,15 @@ test("groupWinnersByPrize: the counter is the catalog's delivered / quantity", (
   assert.equal(group.quantity, 6);
 });
 
-test("groupWinnersByPrize: a prize nobody won yet still shows, with 0 delivered", () => {
+test("groupWinnersByPrize: with no winners every prize is notDrawn and there are no groups", () => {
   const prizes = [prize({ id: "mug", quantity: 6, remaining: 6 })];
-  const [group] = groupWinnersByPrize([], prizes).groups;
-  assert.deepEqual(group.winners, []);
-  assert.equal(group.delivered, 0);
-  assert.equal(group.quantity, 6);
+  const result = groupWinnersByPrize([], prizes);
+  assert.deepEqual(result.groups, []);
+  assert.deepEqual(
+    result.notDrawn.map((p) => p.id),
+    ["mug"],
+  );
+  assert.equal(result.hasCatalogWinners, false);
 });
 
 test("groupWinnersByPrize: free-text and unknown-prize winners go to the uncataloged group", () => {
@@ -106,6 +145,7 @@ test("groupWinnersByPrize: free-text and unknown-prize winners go to the uncatal
     uncataloged.map((w) => w.id),
     ["1", "3", "4"],
   );
+  assert.equal(groups.length, 1);
   assert.deepEqual(
     groups[0].winners.map((w) => w.id),
     ["2"],
@@ -117,6 +157,7 @@ test("groupWinnersByPrize: hasCatalogWinners is false with an empty catalog", ()
   const result = groupWinnersByPrize(winners, []);
   assert.equal(result.hasCatalogWinners, false);
   assert.deepEqual(result.groups, []);
+  assert.deepEqual(result.notDrawn, []);
   assert.deepEqual(
     result.uncataloged.map((w) => w.id),
     ["1"],

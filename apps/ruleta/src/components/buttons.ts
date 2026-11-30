@@ -5,12 +5,19 @@
 // - secondary: other actions on a row or a header (Edit, Close, Export).
 // - ghost: the way out or a low-stakes action (Cancel, Skip).
 // - danger: destructive actions (Delete); quiet until hovered.
+// - dangerSolid: the confirm button of a destructive action (a confirm
+//   dialog's "Delete all"); solid, like primary, so it reads as the action.
 //
 // The main "Spin" call to action of each mode keeps its own pill style.
 
 import { FOCUS_RING } from "@/components/focusRing";
 
-export type ButtonVariant = "primary" | "secondary" | "ghost" | "danger";
+export type ButtonVariant =
+  | "primary"
+  | "secondary"
+  | "ghost"
+  | "danger"
+  | "dangerSolid";
 export type ButtonSize = "sm" | "md" | "lg";
 
 const BASE =
@@ -21,6 +28,7 @@ const VARIANTS: Record<ButtonVariant, string> = {
   secondary: "bg-white/10 font-medium text-white hover:bg-white/20",
   ghost: "font-medium text-white/70 hover:bg-white/10 hover:text-white",
   danger: "font-medium text-white/70 hover:bg-error/15 hover:text-error",
+  dangerSolid: "bg-error font-semibold text-white hover:bg-error/90",
 };
 
 const SIZES: Record<ButtonSize, string> = {

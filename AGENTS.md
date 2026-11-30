@@ -48,7 +48,9 @@ type-checked. What lives here:
 - `poster.*` — the generated QR poster (see [QR poster](#qr-poster)): `title`
   (`\n` = line break), `subtitle`, `hint`, `supportLabel`, `background` (any CSS
   `background` value), `ink` (dark text on white), `accent` (URL pill + QR card
-  glow), optional `font` (Google Fonts family) and `logoCard`.
+  glow), optional `font` (Google Fonts family), `logoCard` and `chipBackground`
+  (CSS background of the sponsor chips, default `#fff`; name-only chips write
+  in `ink`, so keep it light).
 - `form.meta.*` — `<title>`, description, Open Graph.
 - `form.messages.*` — every string the form renders, including validation and
   server errors. Default language is English; translate in place.
@@ -96,7 +98,10 @@ type-checked. What lives here:
 - `ruleta.batchDraw.messages.*` — the batch draw (only shown when the
   catalog has prizes). Draw bar: `prizeLabel`, `freeOption` (the
   single-winner, free-text-prize draw), `prizeOption` (`{name}` / `{left}`),
-  `soldOutOption` (`{name}`), `countLabel` (also names its − / + buttons).
+  `soldOutOption` (`{name}`), `soldOutHint` (`{name}`: under the bar while
+  the chosen prize has none left; it stays chosen and Spin is off until
+  another prize is picked, it never jumps to another prize by itself),
+  `countLabel` (also names its − / + buttons).
   Reveal: `revealHeading` (`{prize}` / `{n}`), `revealHeadingOne`
   (`{prize}`), `cardAriaLabel` (`{n}` / `{total}`), `absentRedraw`,
   `absentRedrawAriaLabel` (`{name}`), `emptySlot` (a place left empty when
@@ -117,16 +122,26 @@ type-checked. What lives here:
   by `docField.pattern`, reported per line.
 - `ruleta.winnersByPrize.*` — the "Winners" modal grouped by catalog prize:
   `groupHeading` (`{name}`, `{delivered}`, `{quantity}`; same numbers as the
-  catalog), `groupEmpty` (a prize nobody won yet) and `uncatalogedHeading`
-  (`{n}`, winners with a free-text prize). Without catalog winners the modal
-  is the plain list.
+  catalog), `uncatalogedHeading` (`{n}`, winners with a free-text prize) and
+  `notDrawnYet` (`{names}`: one line, after the winners, listing the prizes
+  nobody won yet). Prizes with winners come first, in `sortOrder`. Without
+  catalog winners the modal is the plain list.
 - `ruleta.email.{from,subject,body}` — the winner email. `{name}` / `{prize}`
   placeholders; blank lines in `body` = paragraphs. Simulated (nothing sent)
   unless the ruleta has `SMTP_USER` + `SMTP_PASS` (see the env table); then it
   goes out over SMTP from that account, keeping `from`'s display name.
-- `ruleta.messages.*` — every string the wheel renders, incl. `confirm()` dialogs
-  with `{name}` / `{n}` placeholders and `stepperDecrease` / `stepperIncrease`
-  (`{label}`: the − / + buttons of number inputs).
+- `ruleta.messages.*` — every string the wheel renders, incl.
+  `stepperDecrease` / `stepperIncrease` (`{label}`: the − / + buttons of
+  number inputs) and the confirm dialogs (`ConfirmDialog`, never
+  `window.confirm`): `confirmCancel`, `confirmDelete` (`{name}`),
+  `confirmDeleteAll` (`{n}`), `confirmResetWithWinnersOne` /
+  `confirmResetWithWinners` (`{n}`, picked by the count), `confirmReset`,
+  `confirmUndo` / `confirmUndoFree` (`{name}`; catalog prize, whose unit
+  goes back to the list, / free-text prize). "Delete all participants" is enabled only once
+  `deleteAllConfirmWord` ("DELETE"; case and surrounding spaces ignored) is
+  typed in the input labelled `deleteAllConfirmLabel` (`{word}`). The CSV
+  import's file button reads `importChooseFile` until a file is picked, and
+  its main button becomes `importClose` after the import.
 - `sponsors[]` / `collaborators[]` — `{ name, src?, tier? }`. `src` is a path into
   `public/` (see §3); omit `src` for a name-only card.
 
@@ -185,6 +200,16 @@ Replace the placeholder SVGs. The `assets.*` and `sponsors[].src` /
 5. `pnpm typecheck && pnpm lint && pnpm test && pnpm build` — all must pass.
 6. `pnpm dev` (mock DB when no `.env.local` exists or Supabase does not respond)
    and eyeball both apps.
+
+### Form sign-up API
+
+`POST /api/participants` on the form with
+`{ name, email, document, consent: true }` (plus the hidden `website`
+honeypot). Validated with `validateParticipant` (`packages/core`) and
+`requireConsent`: anything but the boolean `true` in `consent` is a 422
+`{ error, fields: { consent } }` (`form.messages.termsRequired`), next to the
+other field errors. 201 `{ participant }`; 409 on a repeated email. The CSV
+import below does not ask for consent.
 
 ### CSV import API
 

@@ -1,20 +1,35 @@
 "use client";
 
-import { useEffect, type RefObject } from "react";
+import { useEffect, useRef, type RefObject } from "react";
 
 const FOCUSABLE =
   'button:not([disabled]), [href], input:not([disabled]), [tabindex]:not([tabindex="-1"])';
 
+// Open dialogs, oldest first. Only the last one (e.g. a confirm dialog opened
+// from another dialog) handles Escape and Tab.
+const openDialogs: symbol[] = [];
+
 /**
  * Keyboard behaviour of a modal dialog: moves focus to `initialFocus` (or the
  * dialog) on open and back to the trigger on close, closes on Escape and traps
- * Tab inside `dialogRef`.
+ * Tab inside `dialogRef`. With dialogs stacked, only the topmost one reacts.
  */
 export function useDialog(
   dialogRef: RefObject<HTMLElement | null>,
   initialFocus: RefObject<HTMLElement | null>,
   onClose: () => void,
 ): void {
+  const tokenRef = useRef<symbol | null>(null);
+  useEffect(() => {
+    const token = Symbol("dialog");
+    tokenRef.current = token;
+    openDialogs.push(token);
+    return () => {
+      const i = openDialogs.lastIndexOf(token);
+      if (i !== -1) openDialogs.splice(i, 1);
+    };
+  }, []);
+
   useEffect(() => {
     const previous =
       document.activeElement instanceof HTMLElement
@@ -26,6 +41,7 @@ export function useDialog(
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
+      if (openDialogs[openDialogs.length - 1] !== tokenRef.current) return;
       if (e.key === "Escape") {
         e.stopPropagation();
         onClose();

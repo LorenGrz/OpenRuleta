@@ -17,6 +17,7 @@ import { Wordmark } from "@openruleta/ui";
 
 import { AppModeToggle } from "@/components/AppModeToggle";
 import { BatchRevealModal } from "@/components/BatchRevealModal";
+import { useConfirm } from "@/components/ConfirmDialog";
 import { CollaboratorCarousel } from "@/components/CollaboratorCarousel";
 import { DrawModeSelector } from "@/components/draw/DrawModeSelector";
 import { getDrawMode } from "@/components/draw/registry";
@@ -59,7 +60,7 @@ import {
   type Participant,
   type Prize,
 } from "@/lib/api";
-import { fill } from "@/lib/fill";
+import { fill, plural } from "@/lib/fill";
 import { buttonClass } from "@/components/buttons";
 import { FOCUS_RING } from "@/components/focusRing";
 import { NumberStepper } from "@/components/NumberStepper";
@@ -117,8 +118,8 @@ type Props = {
 
 export function RuletaClient({ skipIds, setSkipIds }: Props) {
   const [participants, setParticipants] = useState<Participant[]>([]);
-  // Seeds the winner modal's prize field so the operator doesn't retype what
-  // is being raffled.
+  // Seeds the winner modal's prize field (empty catalog only) so the operator
+  // doesn't retype what is being raffled.
   const raffleTitle = useRaffleTitle();
 
   const [refreshing, setRefreshing] = useState(false);
@@ -162,6 +163,8 @@ export function RuletaClient({ skipIds, setSkipIds }: Props) {
   } | null>(null);
   const sound = useSoundEngine(soundOn);
   const reducedMotion = useReducedMotion();
+  // Every destructive action asks through the wheel's own dialog.
+  const { confirm, dialog: confirmDialog, open: confirmOpen } = useConfirm();
 
   const winners = useMemo(
     () =>
@@ -255,6 +258,8 @@ export function RuletaClient({ skipIds, setSkipIds }: Props) {
     !busy &&
     (batchSetup.prize === null || batchSetup.count !== null);
   const noParticipants = participants.length === 0;
+  // A chosen catalog prize with no units left: it stays chosen, Spin is off.
+  const soldOutPrize = batchSetup.soldOut ? batchSetup.prize : null;
   const poolEmpty = activePool.length === 0 && !noParticipants;
   // Winners / reset show from the first winner or absentee of the round.
   const hasRoundActions = winners.length > 0 || skipIds.size > 0;
@@ -306,6 +311,7 @@ export function RuletaClient({ skipIds, setSkipIds }: Props) {
     showWinners ||
     showImport ||
     showPrizeCatalog ||
+    confirmOpen ||
     notification.state.status !== "idle";
   useEffect(() => {
     if (overlayOpen) return;
@@ -358,6 +364,7 @@ export function RuletaClient({ skipIds, setSkipIds }: Props) {
   }
 
   async function confirmBatch() {
+    const drawnPrizeId = batchDraw.batch?.prize.id ?? null;
     const result = await batchDraw.confirm();
     if (result === "ignored") return;
     // Units left moved (or the stock was stale): refresh it either way.
@@ -367,7 +374,9 @@ export function RuletaClient({ skipIds, setSkipIds }: Props) {
       reload().catch(() => undefined);
       return;
     }
-    batchSetup.resetCount();
+    // The drawn prize becomes the explicit choice (`choiceAfterConfirm`):
+    // once it runs out it stays chosen and blocks the spin.
+    batchSetup.batchConfirmed(drawnPrizeId);
     setBusy(true);
     setLoadError(null);
     try {
@@ -430,6 +439,17 @@ export function RuletaClient({ skipIds, setSkipIds }: Props) {
 
   async function undoWinner(id: string) {
     if (busy) return;
+    const winner = winners.find((w) => w.id === id);
+    const name = winner?.name ?? "";
+    // Only a catalog prize goes back to the list; a free-text one just clears.
+    const template = winner?.prizeId ? m.confirmUndo : m.confirmUndoFree;
+    const ok = await confirm({
+      title: m.undoWinner,
+      message: fill(template, { name }),
+      confirmLabel: m.undoWinner,
+      danger: true,
+    });
+    if (!ok) return;
     setBusy(true);
     try {
       await undoWinnerApi(id);
@@ -445,7 +465,13 @@ export function RuletaClient({ skipIds, setSkipIds }: Props) {
 
   async function deleteParticipant(id: string, name: string) {
     if (deletingId || busy) return;
-    if (!window.confirm(fill(m.confirmDelete, { name }))) return;
+    const ok = await confirm({
+      title: m.deleteEntry,
+      message: fill(m.confirmDelete, { name }),
+      confirmLabel: m.deleteEntry,
+      danger: true,
+    });
+    if (!ok) return;
     setDeletingId(id);
     try {
       await deleteParticipantApi(id);
@@ -466,7 +492,17 @@ export function RuletaClient({ skipIds, setSkipIds }: Props) {
     if (deletingAll || busy) return;
     const n = participants.length;
     if (n === 0) return;
-    if (!window.confirm(fill(m.confirmDeleteAll, { n: String(n) }))) return;
+    const ok = await confirm({
+      title: m.deleteAll,
+      message: fill(m.confirmDeleteAll, { n: String(n) }),
+      confirmLabel: m.deleteAll,
+      danger: true,
+      typeToConfirm: {
+        word: m.deleteAllConfirmWord,
+        label: fill(m.deleteAllConfirmLabel, { word: m.deleteAllConfirmWord }),
+      },
+    });
+    if (!ok) return;
     setDeletingAll(true);
     try {
       await deleteAllApi();
@@ -517,11 +553,24 @@ export function RuletaClient({ skipIds, setSkipIds }: Props) {
 
   async function resetRound() {
     if (busy) return;
-    const msg =
-      winners.length > 0
-        ? fill(m.confirmResetWithWinners, { n: String(winners.length) })
+    const n = winners.length;
+    const message =
+      n > 0
+        ? fill(
+            plural(n, {
+              one: m.confirmResetWithWinnersOne,
+              other: m.confirmResetWithWinners,
+            }),
+            { n: String(n) },
+          )
         : m.confirmReset;
-    if (!window.confirm(msg)) return;
+    const ok = await confirm({
+      title: m.resetDraw,
+      message,
+      confirmLabel: m.resetDraw,
+      danger: n > 0,
+    });
+    if (!ok) return;
     setBusy(true);
     try {
       await resetWinnersApi();
@@ -661,7 +710,7 @@ export function RuletaClient({ skipIds, setSkipIds }: Props) {
                           <option value={FREE_DRAW}>{bm.freeOption}</option>
                         </select>
                       </label>
-                      {batchSetup.prize && (
+                      {batchSetup.prize && !batchSetup.soldOut && (
                         <div className="flex flex-none flex-col gap-1 text-left">
                           <label
                             htmlFor={countInputId}
@@ -722,8 +771,13 @@ export function RuletaClient({ skipIds, setSkipIds }: Props) {
                 </div>
               </div>
 
-              {(poolEmpty || noParticipants || loadError) && (
+              {(soldOutPrize || poolEmpty || noParticipants || loadError) && (
                 <div className="flex flex-wrap justify-center gap-x-3 gap-y-1 text-sm">
+                  {soldOutPrize && (
+                    <p className="text-tint">
+                      {fill(bm.soldOutHint, { name: soldOutPrize.name })}
+                    </p>
+                  )}
                   {poolEmpty && <p className="text-white/50">{m.poolEmpty}</p>}
                   {noParticipants && (
                     <p className="text-white/50">{m.noParticipants}</p>
@@ -755,7 +809,9 @@ export function RuletaClient({ skipIds, setSkipIds }: Props) {
         <WinnerModal
           winner={modalWinner}
           busy={busy}
-          defaultPrize={raffleTitle}
+          // With a catalog the free draw is "Other prize": the operator types
+          // it, the draw title would be a wrong guess. Without one, the title.
+          defaultPrize={prizeCatalog.prizes.length > 0 ? "" : raffleTitle}
           onConfirm={confirmWinner}
           onSpinAgain={removeAndReopen}
           onCancel={() => setModalWinner(null)}
@@ -816,6 +872,8 @@ export function RuletaClient({ skipIds, setSkipIds }: Props) {
       )}
 
       {showQr && <QrOverlay onClose={() => setShowQr(false)} />}
+
+      {confirmDialog}
     </div>
   );
 }

@@ -439,10 +439,13 @@ export function RuletaClient({ skipIds, setSkipIds }: Props) {
 
   async function undoWinner(id: string) {
     if (busy) return;
-    const name = winners.find((w) => w.id === id)?.name ?? "";
+    const winner = winners.find((w) => w.id === id);
+    const name = winner?.name ?? "";
+    // Only a catalog prize goes back to the list; a free-text one just clears.
+    const template = winner?.prizeId ? m.confirmUndo : m.confirmUndoFree;
     const ok = await confirm({
       title: m.undoWinner,
-      message: fill(m.confirmUndo, { name }),
+      message: fill(template, { name }),
       confirmLabel: m.undoWinner,
       danger: true,
     });

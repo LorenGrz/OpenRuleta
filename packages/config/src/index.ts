@@ -513,8 +513,10 @@ export type SiteConfig = {
       confirmResetWithWinnersOne: string;
       confirmResetWithWinners: string;
       confirmReset: string;
-      /** Before undoing a win. Placeholder: {name}. */
+      /** Before undoing a win of a catalog prize (its unit goes back). Placeholder: {name}. */
       confirmUndo: string;
+      /** Before undoing a win with a free-text prize (or none). Placeholder: {name}. */
+      confirmUndoFree: string;
       /** Load / write errors surfaced under the wheel. */
       loadFailed: string;
       confirmFailed: string;
@@ -952,6 +954,7 @@ export const siteConfig = defineSiteConfig({
       confirmReset: "Reset the draw?",
       confirmUndo:
         "Put {name} back in the pool? Their prize is given back to the list.",
+      confirmUndoFree: "Put {name} back in the pool?",
       loadFailed: "Could not load the list.",
       confirmFailed: "Could not confirm the winner. Try again.",
       reloadFailed:

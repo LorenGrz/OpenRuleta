@@ -136,7 +136,8 @@ type-checked. What lives here:
   `window.confirm`): `confirmCancel`, `confirmDelete` (`{name}`),
   `confirmDeleteAll` (`{n}`), `confirmResetWithWinnersOne` /
   `confirmResetWithWinners` (`{n}`, picked by the count), `confirmReset`,
-  `confirmUndo` (`{name}`). "Delete all participants" is enabled only once
+  `confirmUndo` / `confirmUndoFree` (`{name}`; catalog prize, whose unit
+  goes back to the list, / free-text prize). "Delete all participants" is enabled only once
   `deleteAllConfirmWord` ("DELETE"; case and surrounding spaces ignored) is
   typed in the input labelled `deleteAllConfirmLabel` (`{word}`). The CSV
   import's file button reads `importChooseFile` until a file is picked, and

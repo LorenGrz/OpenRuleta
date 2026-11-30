@@ -25,7 +25,7 @@ export type ConfirmOptions = {
   confirmLabel: string;
   /** Defaults to `ruleta.messages.confirmCancel`. */
   cancelLabel?: string;
-  /** Destructive action: the confirm button uses the `danger` variant. */
+  /** Destructive action: the confirm button uses the `dangerSolid` variant. */
   danger?: boolean;
   /**
    * The confirm button stays disabled until `word` is typed (letter case and
@@ -123,7 +123,10 @@ export function ConfirmDialog({ options, onConfirm, onCancel }: Props) {
             <button
               type="submit"
               disabled={!ready}
-              className={buttonClass(options.danger ? "danger" : "primary")}
+              // Disabled (word not typed yet) it fades like any family button.
+              className={buttonClass(
+                options.danger ? "dangerSolid" : "primary",
+              )}
             >
               {options.confirmLabel}
             </button>

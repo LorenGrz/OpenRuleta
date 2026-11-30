@@ -88,7 +88,8 @@ See AGENTS.md for detected commands.
   JSON-only write routes). Catalog length limits and `cleanOptional` live once
   in core `prize-rules.ts`.
 - One button family: `buttonClass(variant, size)` in `components/buttons.ts`
-  (primary, secondary, ghost, danger; sm, md, lg) plus `ICON_BUTTON`,
+  (primary, secondary, ghost, danger, dangerSolid for a destructive confirm;
+  sm, md, lg) plus `ICON_BUTTON`,
   `ICON_BUTTON_LG` and `ICON_BUTTON_DANGER` (destructive icon buttons); only the
   big "Spin" pills keep their own style. Number inputs use `NumberStepper`
   (text input, numeric keyboard, − / +, no native spinner, `size` md or lg;

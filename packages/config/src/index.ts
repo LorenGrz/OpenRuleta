@@ -63,6 +63,11 @@ export type PosterConfig = {
   font?: string;
   /** Put the logo on a white card (for dark logos on a dark background). Default true. */
   logoCard?: boolean;
+  /**
+   * CSS background of the sponsor chips (logo and name-only). Default "#fff";
+   * name-only chips write in `ink`, so keep it light.
+   */
+  chipBackground?: string;
 };
 
 /**
@@ -620,6 +625,7 @@ export const siteConfig = defineSiteConfig({
     accent: "rgba(255,255,255,.14)",
     font: "Montserrat",
     logoCard: true,
+    chipBackground: "#fff",
   },
 
   form: {

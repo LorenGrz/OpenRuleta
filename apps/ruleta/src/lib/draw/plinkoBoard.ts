@@ -19,23 +19,38 @@ export type PlinkoGeometry = {
   ballRadius: number;
 };
 
+// Board proportions, in peg spacings.
+const ROW_GAP = 0.85;
+const BIN_HEIGHT = 2;
+/** Room above the first peg row (the entry drop) and under the bins. */
+const TOP_MARGIN = 0.9;
+const BOTTOM_MARGIN = 0.15;
+
+/**
+ * Sizes the board to the box: as large as the box allows on whichever axis
+ * runs out first (a wide, short stage is limited by its height), centred.
+ */
 export function plinkoGeometry(
   width: number,
   height: number,
   rows: number,
 ): PlinkoGeometry {
   const bins = rows + 1;
+  // From the first peg row to the bottom of the bins.
+  const extent = ROW_GAP * (rows - 0.5) + BIN_HEIGHT;
   // Widest peg row has rows + 2 pegs; bins span rows + 1 spacings.
   const spacing = Math.max(
     4,
-    Math.min(width / (bins + 1.5), height / (rows + 4)),
+    Math.min(
+      width / (bins + 1.5),
+      height / (TOP_MARGIN + extent + BOTTOM_MARGIN),
+    ),
   );
-  const rowGap = spacing * 0.92;
-  const binHeight = spacing * 2.2;
-  const boardHeight = rowGap * rows + binHeight;
+  const rowGap = spacing * ROW_GAP;
+  const binHeight = spacing * BIN_HEIGHT;
   const top = Math.max(
-    spacing * 0.9,
-    (height - boardHeight) / 2 + spacing * 0.4,
+    spacing * TOP_MARGIN,
+    (height - extent * spacing) / 2 + spacing * 0.4,
   );
   return {
     width,

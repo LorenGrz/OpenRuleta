@@ -393,8 +393,10 @@ export function PlinkoMode({
 
   return (
     <div className="flex h-full w-full min-h-0 gap-4">
-      {/* Mirrors the ticker's width so the board sits in the exact centre. */}
-      <div aria-hidden className="hidden w-52 flex-none xl:block" />
+      {/* Mirrors the ticker's width so the board sits in the exact centre.
+          On a wide stage the board is limited by its height, so the side
+          columns cost it nothing. */}
+      <div aria-hidden className="hidden w-60 flex-none xl:block" />
       <div ref={boxRef} className="relative min-h-0 min-w-0 flex-1">
         <canvas
           ref={canvasRef}
@@ -428,10 +430,10 @@ export function PlinkoMode({
         )}
       </div>
       <aside
-        className="hidden w-52 flex-none flex-col gap-2 overflow-hidden xl:flex"
+        className="hidden w-60 flex-none flex-col gap-2 overflow-hidden xl:flex"
         aria-label={text.tickerHeading}
       >
-        <h3 className="text-xs font-semibold text-white/50">
+        <h3 className="text-sm font-semibold text-white/60">
           {text.tickerHeading}
         </h3>
         <ol className="flex flex-col gap-1.5" aria-live="off">
@@ -439,7 +441,7 @@ export function PlinkoMode({
             <li
               key={item.key}
               title={item.name}
-              className="flex items-center justify-between gap-2 rounded-md bg-white/[0.06] px-2.5 py-1.5 text-sm text-white/85"
+              className="flex items-center justify-between gap-2 rounded-md bg-white/[0.06] px-3 py-2 text-base text-white/85"
               style={
                 item.prize
                   ? { backgroundColor: colors.win, color: colors.winInk }
@@ -447,7 +449,7 @@ export function PlinkoMode({
               }
             >
               <span className="truncate font-medium">{item.name}</span>
-              <span className="flex-none text-xs opacity-70">
+              <span className="flex-none text-sm opacity-70">
                 {item.prize ? text.prizeLabel : text.outLabel}
               </span>
             </li>

@@ -11,10 +11,16 @@ export type ValidateOptions = {
     /** Regex source (no slashes) the value must match when enabled. */
     pattern: string;
   };
+  /**
+   * When true, `raw.consent` must be exactly `true` (the public form's consent
+   * checkbox). Default false: the operator's CSV import does not ask for it.
+   */
+  requireConsent?: boolean;
   messages?: {
     nameError?: string;
     emailError?: string;
     docError?: string;
+    consentError?: string;
   };
 };
 
@@ -25,10 +31,16 @@ const DEFAULTS = {
   nameError: "Please enter your name.",
   emailError: "Please enter a valid email address.",
   docError: "Invalid document value.",
+  consentError: "You need to accept the terms to enter.",
 };
 
 export function validateParticipant(
-  raw: { name?: unknown; email?: unknown; document?: unknown },
+  raw: {
+    name?: unknown;
+    email?: unknown;
+    document?: unknown;
+    consent?: unknown;
+  },
   options: ValidateOptions = {},
 ): ValidationResult {
   const nameMinLength = options.nameMinLength ?? 2;
@@ -51,6 +63,9 @@ export function validateParticipant(
   }
   if (docEnabled && !new RegExp(docPattern).test(document)) {
     errors.document = msg.docError;
+  }
+  if (options.requireConsent && raw.consent !== true) {
+    errors.consent = msg.consentError;
   }
 
   if (Object.keys(errors).length > 0) return { ok: false, errors };

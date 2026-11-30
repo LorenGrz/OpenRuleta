@@ -39,13 +39,17 @@ export async function POST(request: Request) {
     );
   }
 
+  // Consent is checked here too, not only by the checkbox: a direct POST
+  // without `consent: true` is a 422 with a `consent` field error.
   const result = validateParticipant(raw, {
     nameMinLength: siteConfig.form.nameMinLength,
     docField: { enabled: doc.enabled, pattern: doc.pattern },
+    requireConsent: true,
     messages: {
       nameError: m.nameError,
       emailError: m.emailError,
       docError: m.docError,
+      consentError: m.termsRequired,
     },
   });
   if (!result.ok) {

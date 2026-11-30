@@ -7,7 +7,10 @@ export type ParticipantInput = {
   document: string;
 };
 
-export type FieldErrors = Partial<Record<keyof ParticipantInput, string>>;
+/** Per-field errors; `consent` is the public form's consent checkbox. */
+export type FieldErrors = Partial<
+  Record<keyof ParticipantInput | "consent", string>
+>;
 
 /** What the public form gets back after a successful submit. */
 export type Participant = {

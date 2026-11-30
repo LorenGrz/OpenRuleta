@@ -62,6 +62,45 @@ test("validateParticipant: should leave document empty when disabled", () => {
   if (res.ok) assert.equal(res.data.document, "");
 });
 
+// Consent: required only when asked for, and only the boolean true passes.
+test("validateParticipant: should require consent === true when requireConsent", () => {
+  const valid = { ...BASE, document: "30123456" };
+  for (const consent of [undefined, false, "true", 1, null]) {
+    const res = validateParticipant(
+      { ...valid, consent },
+      { requireConsent: true, messages: { consentError: "need consent" } },
+    );
+    assert.equal(res.ok, false, `consent ${JSON.stringify(consent)}`);
+    if (!res.ok) assert.equal(res.errors.consent, "need consent");
+  }
+  const ok = validateParticipant(
+    { ...valid, consent: true },
+    { requireConsent: true },
+  );
+  assert.equal(ok.ok, true);
+  if (ok.ok) assert.equal("consent" in ok.data, false);
+});
+
+// Consent is not asked for by default (the operator's CSV import).
+test("validateParticipant: should not require consent by default", () => {
+  const res = validateParticipant({ ...BASE, document: "30123456" });
+  assert.equal(res.ok, true);
+});
+
+// The consent error comes with the other field errors, not after them.
+test("validateParticipant: should report consent together with the other errors", () => {
+  const res = validateParticipant({}, { requireConsent: true });
+  assert.equal(res.ok, false);
+  if (!res.ok) {
+    assert.deepEqual(Object.keys(res.errors).sort(), [
+      "consent",
+      "document",
+      "email",
+      "name",
+    ]);
+  }
+});
+
 // Happy path + edge: only the last 3 characters are shown.
 test("maskDoc: should show only the last 3 characters", () => {
   assert.equal(maskDoc("30123456"), "••• 456");

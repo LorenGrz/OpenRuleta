@@ -11,6 +11,7 @@ import {
 import { Wordmark } from "@openruleta/ui";
 
 import { submitParticipant } from "@/lib/api";
+import { FORM_PARTICIPANT_RULES } from "@/lib/participantRules";
 
 type Fields = { name: string; email: string; document: string };
 // Only the last 3 characters of the document are kept on the device.
@@ -76,17 +77,7 @@ export function RaffleForm() {
     // error at once (the consent one under its checkbox).
     const result = validateParticipant(
       { ...fields, consent: terms },
-      {
-        nameMinLength: siteConfig.form.nameMinLength,
-        docField: { enabled: doc.enabled, pattern: doc.pattern },
-        requireConsent: true,
-        messages: {
-          nameError: m.nameError,
-          emailError: m.emailError,
-          docError: m.docError,
-          consentError: m.termsRequired,
-        },
-      },
+      FORM_PARTICIPANT_RULES,
     );
     if (!result.ok) {
       setErrors(result.errors);

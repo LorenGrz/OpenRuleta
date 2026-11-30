@@ -16,6 +16,11 @@ const g = siteConfig.ruleta.winnersByPrize;
 
 const NO_PRIZES: Prize[] = [];
 
+// "A, B and C" in the event's language, for the not-drawn-yet line.
+const listFormat = new Intl.ListFormat(siteConfig.locale, {
+  type: "conjunction",
+});
+
 type Props = {
   winners: Participant[];
   /** Raffle prize catalog; empty (or no catalog winners) = the plain list. */
@@ -299,7 +304,7 @@ export function WinnersModal({
               // Prizes nobody won yet: one line, after every winner.
               <p className="py-4 text-xs text-white/50">
                 {fill(g.notDrawnYet, {
-                  names: byPrize.notDrawn.map((p) => p.name).join(", "),
+                  names: listFormat.format(byPrize.notDrawn.map((p) => p.name)),
                 })}
               </p>
             )}

@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useId, useState } from "react";
 import confetti from "canvas-confetti";
 
 import { siteConfig } from "@openruleta/config";
@@ -47,6 +47,7 @@ export function WinnerModal({
   onNotify,
   onClose,
 }: Props) {
+  const titleId = useId();
   const [prize, setPrize] = useState(winner.prize ?? defaultPrize ?? "");
   // The parent swaps in the stored row after confirming, so wonAt flips the
   // modal to its post-confirm step (prize + notify) without remounting.
@@ -87,6 +88,9 @@ export function WinnerModal({
   return (
     <div className={MODAL_BACKDROP}>
       <div
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby={titleId}
         className={`relative w-full max-w-md p-8 text-center ${MODAL_PANEL}`}
       >
         {!confirmed && onCancel && (
@@ -100,7 +104,9 @@ export function WinnerModal({
             <XIcon />
           </button>
         )}
-        <h3 className={MODAL_TITLE}>{m.winnerHeading}</h3>
+        <h3 id={titleId} className={MODAL_TITLE}>
+          {m.winnerHeading}
+        </h3>
         <div className="my-6 rounded-xl border border-white/10 bg-panel-sunken p-6">
           <p className="text-3xl font-bold text-white">{winner.name}</p>
           {doc.enabled && winner.document && (

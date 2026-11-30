@@ -20,16 +20,21 @@ export type PrizeGroup<W> = {
 
 export type WinnersByPrize<W> = {
   /**
-   * Every catalog prize in `sortOrder` (ties keep the given order), including
-   * prizes nobody won yet (0 delivered), so the operator sees what is left.
+   * Catalog prizes with at least one winner, in `sortOrder` (ties keep the
+   * given order): the modal shows them first.
    */
   groups: PrizeGroup<W>[];
+  /**
+   * Catalog prizes nobody won yet, in `sortOrder`: one compact line after the
+   * winners, so they never push the winners down.
+   */
+  notDrawn: Prize[];
   /**
    * Winners outside the catalog: a free-text prize (`prizeId` null), or a
    * `prizeId` that is not in `prizes` (a catalog not loaded yet or stale).
    */
   uncataloged: W[];
-  /** True when at least one winner belongs to a listed prize. */
+  /** True when at least one winner belongs to a listed prize (`groups` not empty). */
   hasCatalogWinners: boolean;
 };
 
@@ -40,27 +45,34 @@ export function groupWinnersByPrize<
   const ordered = [...prizes].sort((a, b) => a.sortOrder - b.sortOrder);
   const byId = new Map<string, W[]>(ordered.map((p) => [p.id, []]));
   const uncataloged: W[] = [];
-  let hasCatalogWinners = false;
 
   for (const w of winners) {
     const bucket = w.prizeId === null ? undefined : byId.get(w.prizeId);
-    if (bucket) {
-      bucket.push(w);
-      hasCatalogWinners = true;
-    } else {
-      uncataloged.push(w);
+    if (bucket) bucket.push(w);
+    else uncataloged.push(w);
+  }
+
+  const groups: PrizeGroup<W>[] = [];
+  const notDrawn: Prize[] = [];
+  for (const prize of ordered) {
+    const prizeWinners = byId.get(prize.id) ?? [];
+    if (prizeWinners.length === 0) {
+      notDrawn.push(prize);
+      continue;
     }
+    groups.push({
+      prize,
+      winners: prizeWinners,
+      delivered: delivered(prize),
+      quantity: prize.quantity,
+    });
   }
 
   return {
-    groups: ordered.map((prize) => ({
-      prize,
-      winners: byId.get(prize.id) ?? [],
-      delivered: delivered(prize),
-      quantity: prize.quantity,
-    })),
+    groups,
+    notDrawn,
     uncataloged,
-    hasCatalogWinners,
+    hasCatalogWinners: groups.length > 0,
   };
 }
 

@@ -428,8 +428,11 @@ export type SiteConfig = {
     winnersByPrize: {
       /** Group heading. Placeholders: {name}, {delivered}, {quantity}. */
       groupHeading: string;
-      /** A catalog prize nobody has won yet. */
-      groupEmpty: string;
+      /**
+       * One line, after the winners, listing the catalog prizes nobody has
+       * won yet (comma-separated). Placeholder: {names}.
+       */
+      notDrawnYet: string;
       /** Heading of the winners with a free-text prize. Placeholder: {n}. */
       uncatalogedHeading: string;
     };
@@ -868,7 +871,7 @@ export const siteConfig = defineSiteConfig({
     },
     winnersByPrize: {
       groupHeading: "{name} · {delivered}/{quantity}",
-      groupEmpty: "Not drawn yet.",
+      notDrawnYet: "Not drawn yet: {names}",
       uncatalogedHeading: "Other winners · {n}",
     },
     email: {

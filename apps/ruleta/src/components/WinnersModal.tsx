@@ -160,8 +160,8 @@ const freeTextChip = (w: Participant): PrizeChip =>
   w.prizeId === null ? "editable" : "static";
 
 /**
- * One catalog prize: heading with the units given out (same numbers as the
- * catalog modal), sponsor, a thin progress bar, then its winners.
+ * One catalog prize with winners: heading with the units given out (same
+ * numbers as the catalog modal), sponsor, a thin progress bar, then its winners.
  */
 function PrizeSection({
   group,
@@ -194,16 +194,12 @@ function PrizeSection({
           style={{ width: `${ratio * 100}%` }}
         />
       </span>
-      {winners.length === 0 ? (
-        <p className="pt-3 text-xs text-white/40">{g.groupEmpty}</p>
-      ) : (
-        <WinnerRows
-          winners={winners}
-          chipFor={() => "hidden"}
-          className="divide-y divide-white/5 pt-1"
-          {...actions}
-        />
-      )}
+      <WinnerRows
+        winners={winners}
+        chipFor={() => "hidden"}
+        className="divide-y divide-white/5 pt-1"
+        {...actions}
+      />
     </section>
   );
 }
@@ -218,6 +214,7 @@ export function WinnersModal({
   onEditPrize,
   onNotify,
 }: Props) {
+  const titleId = useId();
   const uncatalogedId = useId();
   const byPrize = useMemo(
     () => groupWinnersByPrize(winners, prizes),
@@ -236,11 +233,14 @@ export function WinnersModal({
   return (
     <div onClick={onClose} className={MODAL_BACKDROP}>
       <div
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby={titleId}
         onClick={(e) => e.stopPropagation()}
         className={`flex max-h-[80vh] w-full max-w-lg flex-col ${MODAL_PANEL}`}
       >
         <header className="flex items-center justify-between gap-3 border-b border-white/10 px-6 py-4">
-          <h3 className={MODAL_TITLE}>
+          <h3 id={titleId} className={MODAL_TITLE}>
             {fill(m.winnersHeading, { n: winners.length })}
           </h3>
           <div className="flex items-center gap-2">
@@ -294,6 +294,14 @@ export function WinnersModal({
                   {...actions}
                 />
               </section>
+            )}
+            {byPrize.notDrawn.length > 0 && (
+              // Prizes nobody won yet: one line, after every winner.
+              <p className="py-4 text-xs text-white/50">
+                {fill(g.notDrawnYet, {
+                  names: byPrize.notDrawn.map((p) => p.name).join(", "),
+                })}
+              </p>
             )}
           </div>
         )}

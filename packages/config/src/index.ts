@@ -559,6 +559,8 @@ export type SiteConfig = {
       /** CSV import modal. {n} / {line} / {reason} / {columns} are substituted. */
       importHeading: string;
       importFileLabel: string;
+      /** The file button before a file is picked (then it shows the file name). */
+      importChooseFile: string;
       importFileHint: string;
       importDownloadTemplate: string;
       importReading: string;
@@ -574,6 +576,8 @@ export type SiteConfig = {
       importMoreErrors: string;
       importButton: string;
       importing: string;
+      /** The main button once the import is done. */
+      importClose: string;
       importDone: string;
       importFailed: string;
       /** Import route-handler error bodies. */
@@ -985,6 +989,7 @@ export const siteConfig = defineSiteConfig({
       notifyRouteFailed: "Could not send the email.",
       importHeading: "Import participants from CSV",
       importFileLabel: "CSV file (max. 5 MB)",
+      importChooseFile: "Choose a CSV file",
       importFileHint:
         "Columns: name, email and document. Emails already registered are skipped.",
       importDownloadTemplate: "Download template",
@@ -1001,6 +1006,7 @@ export const siteConfig = defineSiteConfig({
       importMoreErrors: "…and {n} more",
       importButton: "Import {n}",
       importing: "Importing…",
+      importClose: "Close",
       importDone:
         "Done: {inserted} imported, {duplicates} already existed, {invalid} rejected.",
       importFailed:

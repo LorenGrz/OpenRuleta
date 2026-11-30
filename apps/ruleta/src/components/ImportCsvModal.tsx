@@ -13,7 +13,6 @@ import {
   type ImportMapping,
 } from "@/lib/importParticipants";
 import { importRules } from "@/lib/importRules";
-import { FOCUS_RING } from "@/components/focusRing";
 import { fill } from "@/lib/fill";
 import { buttonClass } from "@/components/buttons";
 import { MODAL_BACKDROP, MODAL_TITLE, MODAL_PANEL } from "@/components/modal";
@@ -43,10 +42,14 @@ type Props = {
  */
 export function ImportCsvModal({ onClose, onImport }: Props) {
   const titleId = useId();
-  const fileId = useId();
+  const labelId = useId();
   const hintId = useId();
   const dialogRef = useRef<HTMLDivElement>(null);
+  // The native file input stays hidden: a button of the family opens it and
+  // shows the picked file's name.
   const fileRef = useRef<HTMLInputElement>(null);
+  const pickRef = useRef<HTMLButtonElement>(null);
+  const [fileName, setFileName] = useState<string | null>(null);
 
   const [reading, setReading] = useState(false);
   const [importing, setImporting] = useState(false);
@@ -61,7 +64,7 @@ export function ImportCsvModal({ onClose, onImport }: Props) {
       document.activeElement instanceof HTMLElement
         ? document.activeElement
         : null;
-    fileRef.current?.focus();
+    pickRef.current?.focus();
     return () => previous?.focus();
   }, []);
 
@@ -102,6 +105,7 @@ export function ImportCsvModal({ onClose, onImport }: Props) {
     setResult(null);
     setError(null);
     if (!file) return;
+    setFileName(file.name);
     if (file.size > MAX_FILE_BYTES) {
       setError(m.importFileTooLarge);
       return;
@@ -183,22 +187,34 @@ export function ImportCsvModal({ onClose, onImport }: Props) {
 
         <div className="flex-1 space-y-4 overflow-y-auto px-6 py-4">
           <div>
-            <label
-              htmlFor={fileId}
+            <p
+              id={labelId}
               className="mb-1.5 block text-xs font-semibold uppercase tracking-[0.16em] text-white/40"
             >
               {m.importFileLabel}
-            </label>
+            </p>
             <input
               ref={fileRef}
-              id={fileId}
               type="file"
               accept=".csv,text/csv"
-              aria-describedby={hintId}
+              tabIndex={-1}
+              aria-hidden
               disabled={importing}
               onChange={handleFile}
-              className={`block w-full text-sm text-white/80 file:mr-3 file:rounded-lg file:border-0 file:bg-white/10 file:px-3 file:py-1.5 file:text-xs file:font-medium file:text-white hover:file:bg-white/20 ${FOCUS_RING}`}
+              className="hidden"
             />
+            <button
+              ref={pickRef}
+              type="button"
+              onClick={() => fileRef.current?.click()}
+              disabled={importing}
+              aria-describedby={`${labelId} ${hintId}`}
+              className={`max-w-full ${buttonClass("secondary")}`}
+            >
+              <span className="truncate">
+                {fileName ?? m.importChooseFile}
+              </span>
+            </button>
             <p id={hintId} className="mt-2 text-xs text-white/50">
               {m.importFileHint}
             </p>
@@ -285,15 +301,22 @@ export function ImportCsvModal({ onClose, onImport }: Props) {
         </div>
 
         <footer className="flex justify-end gap-3 border-t border-white/10 px-6 py-4">
-          <button
-            onClick={runImport}
-            disabled={!canImport}
-            className={buttonClass("primary")}
-          >
-            {importing
-              ? m.importing
-              : fill(m.importButton, { n: preview?.valid.length ?? 0 })}
-          </button>
+          {result ? (
+            // Imported: the main action is now the way out.
+            <button onClick={onClose} className={buttonClass("primary")}>
+              {m.importClose}
+            </button>
+          ) : (
+            <button
+              onClick={runImport}
+              disabled={!canImport}
+              className={buttonClass("primary")}
+            >
+              {importing
+                ? m.importing
+                : fill(m.importButton, { n: preview?.valid.length ?? 0 })}
+            </button>
+          )}
         </footer>
       </div>
     </div>

@@ -44,6 +44,11 @@ import {
 import { useSoundPreference } from "@/components/useSoundPreference";
 import { downloadCsv, toCsv } from "@/lib/csv";
 import { planAbsent } from "@/lib/batchDrawState";
+import {
+  chosenPrizeText,
+  countLabelText,
+  prizeOptionText,
+} from "@/lib/batchSetup";
 import { pickWinners } from "@/lib/pickWinners";
 import { winnersCsvRows } from "@/lib/winnersByPrize";
 import { useWinnerNotification } from "@/lib/useWinnerNotification";
@@ -260,8 +265,8 @@ export function RuletaClient({ skipIds, setSkipIds }: Props) {
   const noParticipants = participants.length === 0;
   // A chosen catalog prize with no units left: it stays chosen, Spin is off.
   const soldOutPrize = batchSetup.soldOut ? batchSetup.prize : null;
-  // Its whole name under the bar; a sold-out prize is named by soldOutHint.
-  const chosenPrize = batchSetup.soldOut ? null : batchSetup.prize;
+  const countLabel = countLabelText(batchSetup, bm);
+  const chosenPrize = chosenPrizeText(batchSetup, bm);
   const poolEmpty = activePool.length === 0 && !noParticipants;
   // Winners / reset show from the first winner or absentee of the round.
   const hasRoundActions = winners.length > 0 || skipIds.size > 0;
@@ -706,28 +711,19 @@ export function RuletaClient({ skipIds, setSkipIds }: Props) {
                               value={p.id}
                               disabled={p.remaining <= 0}
                             >
-                              {p.id === batchSetup.selectValue
-                                ? p.name
-                                : p.remaining > 0
-                                  ? fill(bm.prizeOption, {
-                                      name: p.name,
-                                      left: String(p.remaining),
-                                    })
-                                  : fill(bm.soldOutOption, { name: p.name })}
+                              {prizeOptionText(p, batchSetup.selectValue, bm)}
                             </option>
                           ))}
                           <option value={FREE_DRAW}>{bm.freeOption}</option>
                         </select>
                       </label>
-                      {batchSetup.prize && !batchSetup.soldOut && (
+                      {countLabel !== null && (
                         <div className="flex flex-none flex-col gap-1 text-left">
                           <label
                             htmlFor={countInputId}
                             className="whitespace-nowrap text-sm font-medium text-white/60"
                           >
-                            {fill(bm.countLeftLabel, {
-                              left: String(batchSetup.prize.remaining),
-                            })}
+                            {countLabel}
                           </label>
                           <NumberStepper
                             id={countInputId}
@@ -782,29 +778,24 @@ export function RuletaClient({ skipIds, setSkipIds }: Props) {
                 </div>
               </div>
 
-              {(chosenPrize ||
-                soldOutPrize ||
-                poolEmpty ||
-                noParticipants ||
-                loadError) && (
-                <div className="flex flex-wrap justify-center gap-x-3 gap-y-1 text-sm">
-                  {chosenPrize && (
-                    <p className="text-white/70">
-                      {fill(bm.chosenPrize, { name: chosenPrize.name })}
-                    </p>
-                  )}
-                  {soldOutPrize && (
-                    <p className="text-tint">
-                      {fill(bm.soldOutHint, { name: soldOutPrize.name })}
-                    </p>
-                  )}
-                  {poolEmpty && <p className="text-white/50">{m.poolEmpty}</p>}
-                  {noParticipants && (
-                    <p className="text-white/50">{m.noParticipants}</p>
-                  )}
-                  {loadError && <p className="text-error">{loadError}</p>}
-                </div>
-              )}
+              {/* Always laid out, one line tall (min-h-5) even when empty,
+                  so a message coming or going (switching prizes, "Other
+                  prize") never resizes the draw mode above. */}
+              <div className="flex min-h-5 flex-wrap justify-center gap-x-3 gap-y-1 text-sm">
+                {chosenPrize !== null && (
+                  <p className="text-white/70">{chosenPrize}</p>
+                )}
+                {soldOutPrize && (
+                  <p className="text-tint">
+                    {fill(bm.soldOutHint, { name: soldOutPrize.name })}
+                  </p>
+                )}
+                {poolEmpty && <p className="text-white/50">{m.poolEmpty}</p>}
+                {noParticipants && (
+                  <p className="text-white/50">{m.noParticipants}</p>
+                )}
+                {loadError && <p className="text-error">{loadError}</p>}
+              </div>
             </div>
           </div>
 

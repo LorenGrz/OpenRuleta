@@ -1,6 +1,8 @@
 /** Prize and N of the batch draw bar, as pure rules (no React, no config
  *  imports; tested with node:test). `useBatchSetup` holds the raw state. */
 
+import { fill } from "./fill.ts";
+
 /** The fields of a catalog prize the draw bar needs. */
 type SetupPrize = { id: string; remaining: number };
 
@@ -97,4 +99,58 @@ export function normalizedCountDraft(
   return setup.count === null || setup.count === setup.max
     ? null
     : String(setup.count);
+}
+
+/** The draw bar's config texts the rules below fill in. */
+export type DrawBarMessages = {
+  /** Placeholders: {name}, {left}. */
+  prizeOption: string;
+  /** Placeholder: {name}. */
+  soldOutOption: string;
+  /** Placeholder: {left}. */
+  countLeftLabel: string;
+  /** Placeholder: {name}. */
+  chosenPrize: string;
+};
+
+type NamedPrize = SetupPrize & { name: string };
+
+/**
+ * Text of a prize's `<option>`. The chosen one shows only the name, so a
+ * narrow select still fits it (its units left go on the count label); the
+ * others add their units left, or that none are left.
+ */
+export function prizeOptionText(
+  prize: NamedPrize,
+  selectValue: string,
+  messages: Pick<DrawBarMessages, "prizeOption" | "soldOutOption">,
+): string {
+  if (prize.id === selectValue) return prize.name;
+  return prize.remaining > 0
+    ? fill(messages.prizeOption, { name: prize.name, left: prize.remaining })
+    : fill(messages.soldOutOption, { name: prize.name });
+}
+
+/**
+ * Visible label of the N input, with the chosen prize's units left; null
+ * when the input is not shown (free draw, or the prize is sold out).
+ */
+export function countLabelText(
+  setup: Pick<ResolvedBatchSetup<SetupPrize>, "prize" | "soldOut">,
+  messages: Pick<DrawBarMessages, "countLeftLabel">,
+): string | null {
+  if (!setup.prize || setup.soldOut) return null;
+  return fill(messages.countLeftLabel, { left: setup.prize.remaining });
+}
+
+/**
+ * The chosen prize's whole name for the line under the bar; null for the
+ * free draw and for a sold-out prize (soldOutHint names that one).
+ */
+export function chosenPrizeText(
+  setup: Pick<ResolvedBatchSetup<NamedPrize>, "prize" | "soldOut">,
+  messages: Pick<DrawBarMessages, "chosenPrize">,
+): string | null {
+  if (!setup.prize || setup.soldOut) return null;
+  return fill(messages.chosenPrize, { name: setup.prize.name });
 }

@@ -74,7 +74,7 @@ type-checked. What lives here:
   raffle; no participants, no database): `title` (heading above the wheel),
   `defaultPrizes[]` (`{ id, name, weight }`: unique ids, 2-16 prizes, at least one
   weight above 0; weight 0 = shown but never wins), `segmentFills` `[even, odd,
-  last]` (the third colour only paints the last segment when the count is odd)
+last]` (the third colour only paints the last segment when the count is odd)
   and `messages.*` (toggle, editor, validation and result texts). The operator
   edits the live list from "Edit prizes" (name up to 40 characters, integer
   weight 0-100); it is stored in `localStorage`, not in config. Keep the default
@@ -318,6 +318,7 @@ Needed for a real event; skip for local/visual work (mock store covers it).
    to the mock store (its startup probe reads `prize_id` and the
    `prizes` table) and `/api/prizes` /
    `/api/winners/batch` fail. Re-running it is safe: it is idempotent.
+
 3. Env files — Next.js reads `.env.local` from **each app's own directory**:
 
    ```bash
@@ -411,7 +412,6 @@ pnpm typecheck && pnpm lint && pnpm test && pnpm build
 
 All four run across every workspace. `build` must succeed for both apps.
 
-
 ## Documentation map (read this instead of the code)
 
 1. `AGENTS.md` (this file) - map, how we work, workflow contract.
@@ -423,20 +423,20 @@ All four run across every workspace. `build` must succeed for both apps.
 
 These rules describe this repo's CURRENT reality, detected by `project-init`'s `adopt.sh` on 2026-10-10 - not an aspiration. If a row says "nothing (convention only)", that rule is not mechanically enforced today.
 
-| Rule | Documented | Enforced by |
-|---|---|---|
-| Single branch flow - `master` is both base and release branch | this section | nothing (convention only) |
-| Branch names observed: feature/ (10),fix/ (4),docs/ (2) | this section | nothing (convention only) |
-| PRs merged into `master` via merge commit (17 of last 30 commits are merges) | this section | nothing (convention only) |
-| ~100% of the last 41 commit subjects on `master` are Conventional Commits | this section | nothing (convention only) |
-| CI: typecheck, lint, test, build on every PR and push to `master` | this section | `.github/workflows/ci.yml` |
+| Rule                                                                                   | Documented   | Enforced by                           |
+| -------------------------------------------------------------------------------------- | ------------ | ------------------------------------- |
+| Single branch flow - `master` is both base and release branch                          | this section | nothing (convention only)             |
+| Branch names observed: feature/ (10),fix/ (4),docs/ (2)                                | this section | nothing (convention only)             |
+| PRs merged into `master` via merge commit (17 of last 30 commits are merges)           | this section | nothing (convention only)             |
+| ~100% of the last 41 commit subjects on `master` are Conventional Commits              | this section | nothing (convention only)             |
+| CI: typecheck, lint, test, build on every PR and push to `master`                      | this section | `.github/workflows/ci.yml`            |
 | Repo allows: squash=true, merge-commit=true, rebase=true; delete-branch-on-merge=false | this section | GitHub repo settings (`gh repo view`) |
 
 Changing any rule above: update this table and every enforcement point in the same change, and record it in `docs/decisions/`.
 
 ### Recommended (not enforced yet)
-- Branch protection on `master` (required status checks, no force-push).
 
+- Branch protection on `master` (required status checks, no force-push).
 
 ## Documentation rules
 

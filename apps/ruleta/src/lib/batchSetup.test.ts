@@ -156,7 +156,11 @@ test("choiceAfterConfirm: the drawn prize becomes the choice, else the choice is
 
 test("choiceAfterConfirm: a default prize that runs out on confirm stays chosen and sold out", () => {
   // Before: nothing chosen, the default is "a" (first with units left).
-  const before = resolveBatchSetup([prize("a", 2), prize("b", 5)], 20, UNTOUCHED);
+  const before = resolveBatchSetup(
+    [prize("a", 2), prize("b", 5)],
+    20,
+    UNTOUCHED,
+  );
   assert.equal(before.prize?.id, "a");
   // Confirming the batch of "a" used its last 2 units.
   const after = resolveBatchSetup([prize("a", 0), prize("b", 5)], 20, {

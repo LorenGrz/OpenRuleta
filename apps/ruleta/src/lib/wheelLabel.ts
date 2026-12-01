@@ -14,7 +14,8 @@ export const LABEL_TEXT_END_RADIUS = RIM_RADIUS - 3;
 /** Radius a label may reach towards the hub (the hub's radius is 12). */
 export const LABEL_TEXT_START_RADIUS = 14;
 /** Room for a label along the radius, rim end to hub end. */
-export const LABEL_TEXT_LENGTH = LABEL_TEXT_END_RADIUS - LABEL_TEXT_START_RADIUS;
+export const LABEL_TEXT_LENGTH =
+  LABEL_TEXT_END_RADIUS - LABEL_TEXT_START_RADIUS;
 /** Radius at which the segment width limits the stacked lines. */
 const WIDTH_RADIUS = 20;
 /** Average glyph width, in em. */
@@ -78,10 +79,11 @@ export function fitLabel(name: string, count: number): LabelLayout {
   const best = options.reduce((a, b) => (b.fontSize > a.fontSize ? b : a));
 
   const fontSize = Math.max(best.fontSize, MIN_FONT);
-  const maxChars = Math.floor(LABEL_TEXT_LENGTH / (LABEL_CHAR_WIDTH * fontSize));
+  const maxChars = Math.floor(
+    LABEL_TEXT_LENGTH / (LABEL_CHAR_WIDTH * fontSize),
+  );
   return { lines: best.lines.map((l) => clip(l, maxChars)), fontSize };
 }
-
 
 /** Up to this many entries the raffle wheel shows each first name. */
 export const FIRST_NAME_MAX_COUNT = 40;

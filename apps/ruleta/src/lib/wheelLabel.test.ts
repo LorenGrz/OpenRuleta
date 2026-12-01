@@ -37,7 +37,9 @@ test("fitLabel: a long name wraps to at most two lines and stays bounded at 16 p
   assert.equal(lines.length, 2);
   assert.ok(fontSize >= 1.6);
   for (const l of lines) {
-    assert.ok(l.length * LABEL_CHAR_WIDTH * fontSize <= LABEL_TEXT_LENGTH + 0.001);
+    assert.ok(
+      l.length * LABEL_CHAR_WIDTH * fontSize <= LABEL_TEXT_LENGTH + 0.001,
+    );
   }
 });
 
@@ -84,7 +86,10 @@ test("shortLabelFontSize: the longest label sets one size that fits its segment"
     const f = shortLabelFontSize(labels, count);
     assert.ok(f > 0);
     const length = LABEL_CHAR_WIDTH * FIRST_NAME_MAX_CHARS * f;
-    assert.ok(length <= LABEL_TEXT_LENGTH + 1e-9, `fits the radius at ${count}`);
+    assert.ok(
+      length <= LABEL_TEXT_LENGTH + 1e-9,
+      `fits the radius at ${count}`,
+    );
     const inner = LABEL_TEXT_END_RADIUS - length;
     assert.ok(
       inner >= LABEL_TEXT_START_RADIUS - 1e-9,

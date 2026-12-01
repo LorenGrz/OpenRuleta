@@ -851,7 +851,8 @@ export const siteConfig = defineSiteConfig({
         freeOption: "Other prize",
         prizeOption: "{name} ({left} left)",
         soldOutOption: "{name} (none left)",
-        soldOutHint: "{name} has none left. Pick another prize to keep drawing.",
+        soldOutHint:
+          "{name} has none left. Pick another prize to keep drawing.",
         countLabel: "Winners",
         countLeftLabel: "Winners · {left} left",
         chosenPrize: "Drawing: {name}",

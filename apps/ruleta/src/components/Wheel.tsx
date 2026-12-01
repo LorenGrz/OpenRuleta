@@ -5,8 +5,12 @@ import { siteConfig } from "@openruleta/config";
 import { pickSegmentFill } from "@/lib/wheelFills";
 import {
   fitLabel,
+  isUpsideDown,
   LABEL_LINE_HEIGHT,
   LABEL_TEXT_END_RADIUS,
+  shortLabel,
+  shortLabelFontSize,
+  singleLabelFontSize,
 } from "@/lib/wheelLabel";
 
 const { wheelSegmentFills, wheelRimColor } = siteConfig.ruleta;
@@ -47,18 +51,20 @@ function segmentPath(i: number, seg: number): string {
   return `M ${C} ${C} L ${x1} ${y1} A ${R} ${R} 0 ${largeArc} 1 ${x2} ${y2} Z`;
 }
 
-function label(name: string, count: number): string {
-  const parts = name.trim().split(/\s+/);
-  if (count <= 10) {
-    return parts[0].length > 12 ? `${parts[0].slice(0, 11)}…` : parts[0];
-  }
-  if (count <= 32) {
-    return parts
-      .slice(0, 2)
-      .map((p) => p[0]?.toUpperCase() ?? "")
-      .join("");
-  }
-  return "";
+/**
+ * Placement of a radial label that ends at the rim. A label that would read
+ * upside down (see isUpsideDown) is turned 180° more and anchored from the
+ * opposite side, so it still sits against the rim and reads left to right.
+ * It follows `rotation`, the wheel's resting (or target) angle: during a spin
+ * the labels flip once, as the spin starts, so they are upright when it ends.
+ */
+function radialPlacement(midDeg: number, rotation: number) {
+  const flip = isUpsideDown(midDeg, rotation);
+  return {
+    x: flip ? C - LABEL_TEXT_END_RADIUS : C + LABEL_TEXT_END_RADIUS,
+    textAnchor: flip ? ("start" as const) : ("end" as const),
+    transform: `rotate(${midDeg - 90 + (flip ? 180 : 0)} ${C} ${C})`,
+  };
 }
 
 /**
@@ -77,8 +83,12 @@ export function Wheel({
 }: Props) {
   const n = entries.length;
   const seg = n > 0 ? 360 / n : 360;
-  const fontSize = n <= 8 ? 3.8 : n <= 16 ? 3 : n <= 32 ? 2.2 : 0;
   const mid = (i: number) => i * seg + seg / 2;
+  const shortLabels = fullLabels
+    ? []
+    : entries.map((entry) => shortLabel(entry.name, n));
+  const shortFont = n > 1 ? shortLabelFontSize(shortLabels, n) : 0;
+  const singleLabel = n === 1 ? shortLabels[0] : "";
 
   return (
     <div className={`relative aspect-square w-full ${maxWidthClassName}`}>
@@ -124,22 +134,26 @@ export function Wheel({
             entries.map((entry, i) => {
               const { lines, fontSize: size } = fitLabel(entry.name, n);
               const lineHeight = size * LABEL_LINE_HEIGHT;
+              const { x, textAnchor, transform } = radialPlacement(
+                mid(i),
+                rotation,
+              );
               return (
                 <text
                   key={`t-${entry.id}`}
-                  x={C + LABEL_TEXT_END_RADIUS}
+                  x={x}
                   y={C}
                   fill="#ffffff"
                   fontSize={size}
                   fontWeight={600}
-                  textAnchor="end"
+                  textAnchor={textAnchor}
                   dominantBaseline="central"
-                  transform={`rotate(${mid(i) - 90} ${C} ${C})`}
+                  transform={transform}
                 >
                   {lines.map((line, k) => (
                     <tspan
                       key={k}
-                      x={C + LABEL_TEXT_END_RADIUS}
+                      x={x}
                       dy={
                         k === 0
                           ? -((lines.length - 1) * lineHeight) / 2
@@ -153,28 +167,48 @@ export function Wheel({
               );
             })}
 
-          {!fullLabels &&
-            fontSize > 0 &&
+          {shortFont > 0 &&
             entries.map((entry, i) => {
-              const text = label(entry.name, n);
+              const text = shortLabels[i];
               if (!text) return null;
+              const { x, textAnchor, transform } = radialPlacement(
+                mid(i),
+                rotation,
+              );
               return (
                 <text
                   key={`t-${entry.id}`}
-                  x={C}
-                  y={C - R * 0.62}
+                  x={x}
+                  y={C}
                   fill="#ffffff"
-                  fontSize={fontSize}
+                  fontSize={shortFont}
                   fontWeight={600}
-                  textAnchor="middle"
-                  dominantBaseline="middle"
-                  transform={`rotate(${mid(i)} ${C} ${C})`}
+                  textAnchor={textAnchor}
+                  dominantBaseline="central"
+                  transform={transform}
                 >
                   {text}
                 </text>
               );
             })}
         </g>
+
+        {/* A lone entry has no segment to point at: its name is written
+            level across the top of the wheel, outside the spinning group,
+            so it always reads upright. */}
+        {singleLabel && (
+          <text
+            x={C}
+            y={C - R * 0.6}
+            fill="#ffffff"
+            fontSize={singleLabelFontSize(singleLabel)}
+            fontWeight={600}
+            textAnchor="middle"
+            dominantBaseline="central"
+          >
+            {singleLabel}
+          </text>
+        )}
 
         <circle
           cx={C}

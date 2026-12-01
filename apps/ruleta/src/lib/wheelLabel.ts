@@ -70,3 +70,80 @@ export function fitLabel(name: string, count: number): LabelLayout {
 
 export const LABEL_TEXT_END_RADIUS = TEXT_END_RADIUS;
 export const LABEL_LINE_HEIGHT = LINE_HEIGHT;
+
+/** Up to this many entries the raffle wheel shows each first name. */
+export const FIRST_NAME_MAX_COUNT = 40;
+/** Up to this many entries it shows initials; above it, no labels. */
+export const INITIALS_MAX_COUNT = 60;
+/** A longer first name is cut to this many characters, ellipsis included. */
+export const FIRST_NAME_MAX_CHARS = 12;
+
+/**
+ * Short raffle label: the first name (cut with an ellipsis past
+ * FIRST_NAME_MAX_CHARS) up to FIRST_NAME_MAX_COUNT entries, the initials of
+ * the first two words up to INITIALS_MAX_COUNT, and nothing above that.
+ */
+export function shortLabel(name: string, count: number): string {
+  const parts = name.trim().split(/\s+/).filter(Boolean);
+  if (parts.length === 0) return "";
+  if (count <= FIRST_NAME_MAX_COUNT) {
+    const first = parts[0];
+    return first.length > FIRST_NAME_MAX_CHARS
+      ? `${first.slice(0, FIRST_NAME_MAX_CHARS - 1)}…`
+      : first;
+  }
+  if (count <= INITIALS_MAX_COUNT) {
+    return parts
+      .slice(0, 2)
+      .map((p) => p[0].toUpperCase())
+      .join("");
+  }
+  return "";
+}
+
+/**
+ * Largest font for a one-line radial label of `chars` characters that ends at
+ * the rim: it must fit the radius (rim to hub) and the segment's width at the
+ * label's inner end, the narrowest point it reaches.
+ * Width at radius r: 2·r·sin(half)·0.85; inner end: r = END - CHAR_WIDTH·chars·f.
+ */
+function radialFont(chars: number, count: number): number {
+  const half = (Math.min(360 / Math.max(count, 1), 180) / 2) * (Math.PI / 180);
+  const k = 2 * Math.sin(half) * 0.85;
+  const c = Math.max(chars, 1);
+  return Math.min(
+    MAX_FONT,
+    TEXT_LENGTH / (CHAR_WIDTH * c),
+    (k * TEXT_END_RADIUS) / (1 + k * CHAR_WIDTH * c),
+  );
+}
+
+/**
+ * One font size for every short label of a wheel with `count` segments, set
+ * by the longest label so no label overlaps its neighbours or leaves its
+ * segment, and all of them read at the same size.
+ */
+export function shortLabelFontSize(
+  labels: readonly string[],
+  count: number,
+): number {
+  const longest = Math.max(0, ...labels.map((l) => l.length));
+  return longest === 0 ? 0 : radialFont(longest, count);
+}
+
+/** Font of the lone label of a one-entry wheel, written level across it. */
+export function singleLabelFontSize(text: string): number {
+  return Math.min(6, 64 / (CHAR_WIDTH * Math.max(text.length, 1)));
+}
+
+/**
+ * Whether a radial label would read upside down. The label points from the
+ * hub towards its segment's middle; on screen that is `midDeg + rotationDeg`
+ * clockwise from the top. Pointing into the left half (past 180°), its text
+ * runs right to left, so it gets turned 180° and anchored at the rim from the
+ * other side.
+ */
+export function isUpsideDown(midDeg: number, rotationDeg: number): boolean {
+  const screen = (((midDeg + rotationDeg) % 360) + 360) % 360;
+  return screen > 180;
+}

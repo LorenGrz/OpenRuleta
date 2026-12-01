@@ -117,8 +117,12 @@ export function HeaderMenu(props: Props) {
     action();
   }
 
-  const itemClass =
-    "flex w-full items-center px-4 py-2 text-left text-sm text-white transition hover:bg-white/10 disabled:cursor-not-allowed disabled:opacity-40";
+  // The colour lives only in the variants: two text colours on one element
+  // resolve by stylesheet order, not by class order.
+  const itemBase =
+    "flex w-full items-center px-4 py-2 text-left text-sm transition disabled:cursor-not-allowed disabled:opacity-40";
+  const itemClass = `${itemBase} text-white hover:bg-white/10`;
+  const dangerItemClass = `${itemBase} font-medium text-error hover:bg-error/15`;
 
   return (
     <div className="relative">
@@ -208,26 +212,12 @@ export function HeaderMenu(props: Props) {
               >
                 {catalogMessages.menuItem}
               </button>
-
-              <button
-                ref={(el) => {
-                  itemRefs.current[4] = el;
-                }}
-                type="button"
-                role="menuitem"
-                tabIndex={-1}
-                disabled={raffle.deletingAll}
-                onClick={() => runAndClose(raffle.onDeleteAll)}
-                className={`${itemClass} text-error hover:bg-error/15`}
-              >
-                {raffle.deletingAll ? m.deletingAll : m.deleteAll}
-              </button>
             </>
           )}
 
           <button
             ref={(el) => {
-              itemRefs.current[5] = el;
+              itemRefs.current[4] = el;
             }}
             type="button"
             role="menuitem"
@@ -239,6 +229,26 @@ export function HeaderMenu(props: Props) {
           </button>
 
           {extra}
+
+          {/* Destructive, so last and set apart: a divider and error text. */}
+          {raffle && (
+            <>
+              <div role="separator" className="my-1 border-t border-white/10" />
+              <button
+                ref={(el) => {
+                  itemRefs.current[5] = el;
+                }}
+                type="button"
+                role="menuitem"
+                tabIndex={-1}
+                disabled={raffle.deletingAll}
+                onClick={() => runAndClose(raffle.onDeleteAll)}
+                className={dangerItemClass}
+              >
+                {raffle.deletingAll ? m.deletingAll : m.deleteAll}
+              </button>
+            </>
+          )}
         </div>
       )}
     </div>

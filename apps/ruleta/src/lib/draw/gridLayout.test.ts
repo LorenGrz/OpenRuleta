@@ -27,6 +27,23 @@ test("fitGrid survives a zero-size container", () => {
   assert.ok(fit.fontSize >= 11);
 });
 
+test("fitGrid leaves room for a name on two lines in every card", () => {
+  for (const [count, w, h] of [
+    [12, 832, 420],
+    [40, 832, 420],
+    [80, 1440, 620],
+    [120, 1440, 620],
+    [3, 1440, 200],
+  ]) {
+    const fit = fitGrid(count, w, h);
+    if (fit.fontSize === 11) continue; // the minimum font may not fit
+    assert.ok(
+      2 * 1.25 * fit.fontSize <= fit.cellHeight + 1e-9,
+      `${count} names in ${w}x${h}: font ${fit.fontSize}, card ${fit.cellHeight}`,
+    );
+  }
+});
+
 // The sweep must visit cards in linear reading order, several full laps,
 // braking (ease-out: each gap at least as long as the one before) into an
 // exact landing on the winner.

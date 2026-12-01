@@ -16,6 +16,13 @@ export type GridFitOptions = {
   maxFont: number;
 };
 
+/** A name card wraps a long name onto up to this many lines. */
+export const GRID_NAME_LINES = 2;
+/** Line height of a name card (Tailwind `leading-tight`). */
+export const GRID_NAME_LINE_HEIGHT = 1.25;
+/** Room left above and below the lines, as a share of their height. */
+const LINES_MARGIN = 1.04;
+
 const DEFAULT_FIT: GridFitOptions = {
   gap: 8,
   cardAspect: 4,
@@ -26,7 +33,7 @@ const DEFAULT_FIT: GridFitOptions = {
 /**
  * Picks the column count that gives every card the largest readable size in
  * a `width` x `height` box. Font size follows the card height, capped so long
- * names still fit a few words per line.
+ * names still fit a few words per line and GRID_NAME_LINES lines fit the card.
  */
 export function fitGrid(
   count: number,
@@ -49,7 +56,12 @@ export function fitGrid(
     const score = Math.min(cellHeight, cellWidth / o.cardAspect);
     if (score > bestScore) {
       bestScore = score;
-      const fontSize = Math.max(o.minFont, Math.min(o.maxFont, score * 0.42));
+      const linesFont =
+        cellHeight / (GRID_NAME_LINES * GRID_NAME_LINE_HEIGHT * LINES_MARGIN);
+      const fontSize = Math.max(
+        o.minFont,
+        Math.min(o.maxFont, score * 0.42, linesFont),
+      );
       best = { columns, rows, cellWidth, cellHeight, fontSize };
     }
   }

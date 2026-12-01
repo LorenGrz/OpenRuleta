@@ -144,9 +144,13 @@ export function GridMode({
                 key={p.id}
                 title={p.name}
                 style={style}
-                className={`relative flex min-w-0 items-center justify-center rounded-lg px-[0.6em] font-semibold leading-tight ${tone}`}
+                className={`relative flex min-w-0 items-center justify-center overflow-hidden rounded-lg px-[0.6em] text-center font-semibold leading-tight ${tone}`}
               >
-                <span className="truncate">{p.name}</span>
+                {/* Up to two lines (fitGrid sizes the font for them) before
+                    the ellipsis; a single long word breaks inside. */}
+                <span className="line-clamp-2 min-w-0 break-words">
+                  {p.name}
+                </span>
                 {!won && (
                   <span className="absolute left-1 top-0.5 text-[0.5em] font-normal text-white/25">
                     {i + 1}

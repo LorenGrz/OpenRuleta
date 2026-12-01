@@ -3,8 +3,11 @@ import { test } from "node:test";
 
 import {
   choiceAfterConfirm,
+  chosenPrizeText,
+  countLabelText,
   FREE_DRAW,
   normalizedCountDraft,
+  prizeOptionText,
   resolveBatchSetup,
 } from "./batchSetup.ts";
 
@@ -153,7 +156,11 @@ test("choiceAfterConfirm: the drawn prize becomes the choice, else the choice is
 
 test("choiceAfterConfirm: a default prize that runs out on confirm stays chosen and sold out", () => {
   // Before: nothing chosen, the default is "a" (first with units left).
-  const before = resolveBatchSetup([prize("a", 2), prize("b", 5)], 20, UNTOUCHED);
+  const before = resolveBatchSetup(
+    [prize("a", 2), prize("b", 5)],
+    20,
+    UNTOUCHED,
+  );
   assert.equal(before.prize?.id, "a");
   // Confirming the batch of "a" used its last 2 units.
   const after = resolveBatchSetup([prize("a", 0), prize("b", 5)], 20, {
@@ -163,4 +170,72 @@ test("choiceAfterConfirm: a default prize that runs out on confirm stays chosen 
   assert.equal(after.prize?.id, "a");
   assert.equal(after.soldOut, true);
   assert.equal(after.count, null);
+});
+
+const MESSAGES = {
+  prizeOption: "{name} ({left} left)",
+  soldOutOption: "{name} (none left)",
+  countLeftLabel: "Winners · {left} left",
+  chosenPrize: "Drawing: {name}",
+};
+const named = (id: string, name: string, remaining: number) => ({
+  id,
+  name,
+  remaining,
+});
+
+test("prizeOptionText: the chosen option shows only the name", () => {
+  const p = named("a", "Mug", 6);
+  assert.equal(prizeOptionText(p, "a", MESSAGES), "Mug");
+  const soldOut = named("b", "Cap", 0);
+  assert.equal(prizeOptionText(soldOut, "b", MESSAGES), "Cap");
+});
+
+test("prizeOptionText: other options show their units left, or none left", () => {
+  assert.equal(
+    prizeOptionText(named("a", "Mug", 6), "b", MESSAGES),
+    "Mug (6 left)",
+  );
+  assert.equal(
+    prizeOptionText(named("a", "Mug", 0), FREE_DRAW, MESSAGES),
+    "Mug (none left)",
+  );
+});
+
+test("countLabelText: the chosen prize's units left", () => {
+  const setup = resolveBatchSetup([named("a", "Mug", 6)], 20, UNTOUCHED);
+  assert.equal(countLabelText(setup, MESSAGES), "Winners · 6 left");
+});
+
+test("countLabelText: null for the free draw and a sold-out prize", () => {
+  const prizes = [named("a", "Mug", 0)];
+  const free = resolveBatchSetup(prizes, 20, {
+    choice: FREE_DRAW,
+    countDraft: null,
+  });
+  assert.equal(countLabelText(free, MESSAGES), null);
+  const soldOut = resolveBatchSetup(prizes, 20, {
+    choice: "a",
+    countDraft: null,
+  });
+  assert.equal(soldOut.soldOut, true);
+  assert.equal(countLabelText(soldOut, MESSAGES), null);
+});
+
+test("chosenPrizeText: the whole name of a chosen prize with units left", () => {
+  const name = "A thirty character prize name.";
+  const setup = resolveBatchSetup([named("a", name, 2)], 20, UNTOUCHED);
+  assert.equal(chosenPrizeText(setup, MESSAGES), `Drawing: ${name}`);
+});
+
+test("chosenPrizeText: null for the free draw and a sold-out prize", () => {
+  const prizes = [named("a", "Mug", 0)];
+  const free = resolveBatchSetup(prizes, 20, UNTOUCHED);
+  assert.equal(free.prize, null);
+  assert.equal(chosenPrizeText(free, MESSAGES), null);
+  const soldOut = resolveBatchSetup(prizes, 20, {
+    choice: "a",
+    countDraft: null,
+  });
+  assert.equal(chosenPrizeText(soldOut, MESSAGES), null);
 });

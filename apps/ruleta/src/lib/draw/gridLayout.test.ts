@@ -1,7 +1,19 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 
-import { fitGrid, gridLastGapMs, gridSweepSchedule } from "./gridLayout.ts";
+import {
+  fitGrid,
+  GRID_DIGIT_WIDTH_EM,
+  GRID_MIN_FONT,
+  GRID_NAME_LINE_HEIGHT,
+  GRID_NAME_LINES,
+  GRID_NUMBER_FONT_EM,
+  GRID_NUMBER_GAP_EM,
+  GRID_NUMBER_INSET_EM,
+  gridLastGapMs,
+  gridNumberGutterEm,
+  gridSweepSchedule,
+} from "./gridLayout.ts";
 import { planSlotReel, slotIndexAt, slotPositionAt } from "./slotReel.ts";
 
 // Projector target: 80-120 names in the stage area left by header, panel and buttons.
@@ -24,7 +36,57 @@ test("fitGrid gives a single huge card for one name", () => {
 test("fitGrid survives a zero-size container", () => {
   const fit = fitGrid(10, 0, 0);
   assert.ok(fit.columns >= 1);
-  assert.ok(fit.fontSize >= 11);
+  assert.ok(fit.fontSize >= GRID_MIN_FONT);
+});
+
+const twoLinesHeight = (font: number) =>
+  GRID_NAME_LINES * GRID_NAME_LINE_HEIGHT * font;
+
+test("fitGrid: two lines fit every card, or one line when they would need less than the minimum font", () => {
+  for (const [count, w, h] of [
+    [12, 832, 420],
+    [40, 832, 420],
+    [85, 832, 420],
+    [120, 832, 420],
+    [80, 1440, 620],
+    [120, 1440, 620],
+    [3, 1440, 200],
+  ]) {
+    const fit = fitGrid(count, w, h);
+    const where = `${count} names in ${w}x${h}: font ${fit.fontSize}, card ${fit.cellHeight}`;
+    if (fit.lines === GRID_NAME_LINES) {
+      assert.ok(fit.fontSize >= GRID_MIN_FONT, where);
+      assert.ok(twoLinesHeight(fit.fontSize) <= fit.cellHeight + 1e-9, where);
+    } else {
+      assert.equal(fit.lines, 1, where);
+      assert.ok(fit.fontSize >= GRID_MIN_FONT, where);
+      assert.ok(twoLinesHeight(GRID_MIN_FONT) > fit.cellHeight, where);
+      assert.ok(GRID_NAME_LINE_HEIGHT * fit.fontSize <= fit.cellHeight, where);
+    }
+  }
+});
+
+test("fitGrid: a few names get two lines, a crowded small stage one line", () => {
+  assert.equal(fitGrid(12, 832, 420).lines, GRID_NAME_LINES);
+  assert.equal(fitGrid(120, 1440, 620).lines, GRID_NAME_LINES);
+  const crowded = fitGrid(120, 832, 420);
+  assert.equal(crowded.lines, 1);
+  assert.equal(crowded.fontSize, GRID_MIN_FONT);
+});
+
+test("gridNumberGutterEm: inset + widest card number + free space before the name", () => {
+  assert.ok(GRID_NUMBER_GAP_EM > 0);
+  for (const count of [1, 9, 10, 99, 120, 999, 1000]) {
+    const digits = String(count).length;
+    const numberWidthEm = digits * GRID_DIGIT_WIDTH_EM * GRID_NUMBER_FONT_EM;
+    assert.ok(
+      gridNumberGutterEm(count) >=
+        GRID_NUMBER_INSET_EM + numberWidthEm + GRID_NUMBER_GAP_EM - 1e-9,
+      `${count}`,
+    );
+  }
+  assert.ok(gridNumberGutterEm(120) > gridNumberGutterEm(99));
+  assert.equal(gridNumberGutterEm(10), gridNumberGutterEm(99));
 });
 
 // The sweep must visit cards in linear reading order, several full laps,

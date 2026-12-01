@@ -30,8 +30,10 @@ const DEFAULT_COPIES = 2;
  * Full-bleed marquee: two identical tracks side by side, the wrapper animates
  * `translateX(-50%)` (exactly one track). Each track repeats the children
  * enough times to be at least as wide as the container, so the loop never
- * shows a gap or jumps. Pauses on hover, respects `prefers-reduced-motion`.
- * The animation itself lives in `theme.css`.
+ * shows a gap or jumps. It never pauses on hover; only
+ * `prefers-reduced-motion` stops it. The animation itself lives in `theme.css`.
+ * Without hover there is no way to pause it (WCAG 2.2.2), a known trade-off
+ * the project chose.
  */
 export function Marquee({
   ariaLabel,
@@ -90,7 +92,7 @@ export function Marquee({
     <section
       ref={containerRef}
       aria-label={ariaLabel}
-      className={`marquee-paused relative w-full overflow-hidden ${className ?? ""}`}
+      className={`relative w-full overflow-hidden ${className ?? ""}`}
     >
       {/* Invisible, out-of-flow: measures one copy's width for `copiesNeeded`/`durationFor`. */}
       <div

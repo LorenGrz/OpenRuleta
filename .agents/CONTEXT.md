@@ -102,13 +102,26 @@ See AGENTS.md for detected commands.
 - Raffle stage (`RuletaClient`): title, then the draw mode filling the free
   height (the wheel caps at 820px and shrinks with `100cqmin`), then one
   control bar across the stage (prize + count, Spin, winners, reset) with the
-  messages on one line below. The bar is a container: from 51rem a
-  three-column grid keeps Spin centred (the select shrinks and truncates, prize
-  and count never split) and winners / reset sit in the right column against
+  messages on one line below (always laid out one line tall, `min-h-5`, so
+  a message coming or going never resizes the draw mode). The bar is a container: from 51rem a
+  three-column grid keeps Spin centred (the select takes its column's free
+  width and truncates, prize and count never split; the chosen option shows
+  only the name, its units left go on the count label, its whole name on the
+  messages line as `chosenPrize`; texts from the pure `prizeOptionText`,
+  `countLabelText` and `chosenPrizeText` in `lib/batchSetup.ts`) and winners / reset sit in the right column against
   Spin: md and stacked when they don't fit up to 82rem, lg in one row from
   82rem (`ROUND_ACTION_SIZE`); that column keeps its height (`min-h-20`)
   before they appear, so the bar never grows; narrower bars wrap (lg).
 - Draw modes receive `DrawEntry[]` (`{ id, name }`); `Wheel` takes optional
   `fills`, `fullLabels` and `maxWidthClassName`.
+- Wheel labels (`lib/wheelLabel.ts`) are radial and end at the rim; one that
+  would read upside down (screen angle past 180°, `rotation` included) turns
+  180° (`isUpsideDown`). Raffle labels: first name up to 40 entries, initials
+  up to 60, none above, one font for all (`shortLabelFontSize`); a lone entry
+  is written level. Grid cards wrap names onto two lines (`fitGrid` sizes the
+  font for them), or keep one truncated line (`lines: 1`) once the minimum
+  font leaves no room for two; the card number sits in a left gutter (none on the winning card)
+  (`gridNumberGutterEm`). "Delete all" sits last in the menu, after a divider. The
+  `Marquee` never pauses on hover (only `prefers-reduced-motion` stops it).
 
 Last validated: 2026-11-29

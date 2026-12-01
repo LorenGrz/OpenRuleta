@@ -288,6 +288,16 @@ export type BatchDrawConfig = {
     soldOutHint: string;
     /** Label of the N input (also names its − / + buttons). */
     countLabel: string;
+    /**
+     * Visible label of the N input, with the units left of the chosen prize
+     * (the selector shows only the prize name). Placeholder: {left}.
+     */
+    countLeftLabel: string;
+    /**
+     * Under the draw bar while a catalog prize with units left is chosen: its
+     * whole name, which the selector may cut. Placeholder: {name}.
+     */
+    chosenPrize: string;
     /** Reveal heading. Placeholders: {prize}, {n}. */
     revealHeading: string;
     /** Reveal heading when only one winner was drawn. Placeholder: {prize}. */
@@ -843,6 +853,8 @@ export const siteConfig = defineSiteConfig({
         soldOutOption: "{name} (none left)",
         soldOutHint: "{name} has none left. Pick another prize to keep drawing.",
         countLabel: "Winners",
+        countLeftLabel: "Winners · {left} left",
+        chosenPrize: "Drawing: {name}",
         revealHeading: "{prize}: {n} winners",
         revealHeadingOne: "{prize}: 1 winner",
         cardAriaLabel: "Winner {n} of {total}",

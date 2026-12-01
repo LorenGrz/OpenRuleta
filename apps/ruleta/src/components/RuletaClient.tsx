@@ -260,6 +260,8 @@ export function RuletaClient({ skipIds, setSkipIds }: Props) {
   const noParticipants = participants.length === 0;
   // A chosen catalog prize with no units left: it stays chosen, Spin is off.
   const soldOutPrize = batchSetup.soldOut ? batchSetup.prize : null;
+  // Its whole name under the bar; a sold-out prize is named by soldOutHint.
+  const chosenPrize = batchSetup.soldOut ? null : batchSetup.prize;
   const poolEmpty = activePool.length === 0 && !noParticipants;
   // Winners / reset show from the first winner or absentee of the round.
   const hasRoundActions = winners.length > 0 || skipIds.size > 0;
@@ -667,7 +669,9 @@ export function RuletaClient({ skipIds, setSkipIds }: Props) {
                 uses it: prize + count → Spin → winners → reset. On a wide
                 enough bar it is a three-column grid with Spin in the centre
                 column, so Spin stays centred on the stage; the prize select
-                shrinks (and truncates) before prize + count would split. The
+                takes the free width of its column and shrinks (and
+                truncates) before prize + count would split; the chosen
+                prize's whole name is on the line below. The
                 winners / reset group sits in the right column, against Spin:
                 side by side when they fit, stacked otherwise. That column is
                 laid out (and its height reserved) before the buttons appear,
@@ -682,16 +686,19 @@ export function RuletaClient({ skipIds, setSkipIds }: Props) {
                       disabled={spinning || awaitingConfirm || busy}
                       className="flex min-w-0 flex-nowrap items-end justify-center gap-2 disabled:opacity-50 @min-[51rem]:col-start-1 @min-[51rem]:justify-end"
                     >
-                      <label className="flex min-w-0 flex-col gap-1 text-left">
-                        <span className="text-sm font-medium text-white/60">
+                      <label className="flex min-w-0 max-w-[28rem] flex-1 flex-col gap-1 text-left">
+                        <span className="truncate text-sm font-medium text-white/60">
                           {bm.prizeLabel}
                         </span>
+                        {/* The chosen option shows only the name (its units
+                            left sit on the count label, its whole name on the
+                            line under the bar); the others keep them. */}
                         <select
                           value={batchSetup.selectValue}
                           onChange={(e) =>
                             batchSetup.selectPrize(e.target.value)
                           }
-                          className={`h-11 min-w-[8rem] max-w-[min(28rem,100%)] truncate rounded-lg border border-white/15 bg-panel-sunken px-3 text-base text-white outline-none transition focus:border-primary @min-[72rem]:min-w-[16rem] ${FOCUS_RING}`}
+                          className={`h-11 w-full min-w-0 truncate rounded-lg border border-white/15 bg-panel-sunken px-3 text-base text-white outline-none transition focus:border-primary ${FOCUS_RING}`}
                         >
                           {prizeCatalog.prizes.map((p) => (
                             <option
@@ -699,12 +706,14 @@ export function RuletaClient({ skipIds, setSkipIds }: Props) {
                               value={p.id}
                               disabled={p.remaining <= 0}
                             >
-                              {p.remaining > 0
-                                ? fill(bm.prizeOption, {
-                                    name: p.name,
-                                    left: String(p.remaining),
-                                  })
-                                : fill(bm.soldOutOption, { name: p.name })}
+                              {p.id === batchSetup.selectValue
+                                ? p.name
+                                : p.remaining > 0
+                                  ? fill(bm.prizeOption, {
+                                      name: p.name,
+                                      left: String(p.remaining),
+                                    })
+                                  : fill(bm.soldOutOption, { name: p.name })}
                             </option>
                           ))}
                           <option value={FREE_DRAW}>{bm.freeOption}</option>
@@ -716,7 +725,9 @@ export function RuletaClient({ skipIds, setSkipIds }: Props) {
                             htmlFor={countInputId}
                             className="whitespace-nowrap text-sm font-medium text-white/60"
                           >
-                            {bm.countLabel}
+                            {fill(bm.countLeftLabel, {
+                              left: String(batchSetup.prize.remaining),
+                            })}
                           </label>
                           <NumberStepper
                             id={countInputId}
@@ -771,8 +782,17 @@ export function RuletaClient({ skipIds, setSkipIds }: Props) {
                 </div>
               </div>
 
-              {(soldOutPrize || poolEmpty || noParticipants || loadError) && (
+              {(chosenPrize ||
+                soldOutPrize ||
+                poolEmpty ||
+                noParticipants ||
+                loadError) && (
                 <div className="flex flex-wrap justify-center gap-x-3 gap-y-1 text-sm">
+                  {chosenPrize && (
+                    <p className="text-white/70">
+                      {fill(bm.chosenPrize, { name: chosenPrize.name })}
+                    </p>
+                  )}
                   {soldOutPrize && (
                     <p className="text-tint">
                       {fill(bm.soldOutHint, { name: soldOutPrize.name })}

@@ -101,7 +101,11 @@ type-checked. What lives here:
   `soldOutOption` (`{name}`), `soldOutHint` (`{name}`: under the bar while
   the chosen prize has none left; it stays chosen and Spin is off until
   another prize is picked, it never jumps to another prize by itself),
-  `countLabel` (also names its − / + buttons).
+  `countLabel` (names the − / + buttons), `countLeftLabel` (`{left}`: the
+  visible label of the count, with the chosen prize's units left; the
+  selector shows only the chosen prize's name), `chosenPrize` (`{name}`:
+  the chosen prize's whole name, under the bar while it has units left;
+  a sold-out prize is named by `soldOutHint` instead).
   Reveal: `revealHeading` (`{prize}` / `{n}`), `revealHeadingOne`
   (`{prize}`), `cardAriaLabel` (`{n}` / `{total}`), `absentRedraw`,
   `absentRedrawAriaLabel` (`{name}`), `emptySlot` (a place left empty when

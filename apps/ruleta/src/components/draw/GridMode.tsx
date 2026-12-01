@@ -97,8 +97,9 @@ export function GridMode({
   });
 
   const fit = fitGrid(n, width, height, { gap: GAP });
-  // The number sits in a side gutter (both sides, so the name stays
-  // centred), never over a wrapped name's first line.
+  // The number sits in a gutter on its own (left) side, never over a wrapped
+  // name's first line; the name is centred in the rest of the card. The
+  // winning card shows no number, so it keeps the plain padding.
   const gutter = `${gridNumberGutterEm(n)}em`;
   // Its inset in its own em (the number's font is GRID_NUMBER_FONT_EM).
   const numberInset = `${GRID_NUMBER_INSET_EM / GRID_NUMBER_FONT_EM}em`;
@@ -136,13 +137,10 @@ export function GridMode({
             const dimmed = (active?.done ?? false) && !won;
 
             let tone = "bg-white/5 text-white/80";
-            let style: CSSProperties = {
-              paddingLeft: gutter,
-              paddingRight: gutter,
-            };
+            let style: CSSProperties = { paddingLeft: gutter };
             if (won) {
               tone = "draw-win";
-              style = { ...style, ...winStyle };
+              style = winStyle;
             } else if (isCurrent) {
               // Only the card under the sweep lights up; the ones it already
               // passed snap straight back (no trail, no fade) so the slow
@@ -157,7 +155,7 @@ export function GridMode({
                 key={p.id}
                 title={p.name}
                 style={style}
-                className={`relative flex min-w-0 items-center justify-center overflow-hidden rounded-lg text-center font-semibold leading-tight ${tone}`}
+                className={`relative flex min-w-0 items-center justify-center overflow-hidden rounded-lg px-[0.6em] text-center font-semibold leading-tight ${tone}`}
               >
                 {/* Up to two lines (fitGrid sizes the font for them) before
                     the ellipsis, a single long word breaking inside; one

@@ -7,8 +7,9 @@ export type GridFit = {
   cellHeight: number;
   fontSize: number;
   /**
-   * Lines a long name may take: GRID_NAME_LINES, or 1 (cut with an ellipsis)
-   * when even the minimum font leaves no room for two.
+   * Lines a long name may take: GRID_NAME_LINES, or 1 (cut with an ellipsis,
+   * at the one-line font) when two lines would need less than the minimum
+   * font.
    */
   lines: 1 | typeof GRID_NAME_LINES;
 };
@@ -41,18 +42,23 @@ const DEFAULT_FIT: GridFitOptions = {
 export const GRID_NUMBER_FONT_EM = 0.5;
 /** Gap between the card's edge and its number, in the card's em. */
 export const GRID_NUMBER_INSET_EM = 0.25;
+/** Free space between the number and the name, in the card's em. */
+export const GRID_NUMBER_GAP_EM = 0.25;
 /** Width of one digit of the number, in the number's em (tabular figures). */
-const DIGIT_WIDTH_EM = 0.62;
+export const GRID_DIGIT_WIDTH_EM = 0.62;
 
 /**
- * Side padding of a name card, in em: wide enough for the card's number
- * (up to `count`, in the top-left corner) plus a small gap, on both sides so
- * the name stays centred and never runs under the number.
+ * Left padding of a name card, in em: the card's number (up to `count`, in
+ * the top-left corner) with its inset, plus a small gap, so the name never
+ * runs under the number. Only the number's side; the winning card, which
+ * shows no number, needs none.
  */
 export function gridNumberGutterEm(count: number): number {
   const digits = String(Math.max(1, Math.floor(count))).length;
   return (
-    GRID_NUMBER_INSET_EM * 2 + digits * DIGIT_WIDTH_EM * GRID_NUMBER_FONT_EM
+    GRID_NUMBER_INSET_EM +
+    digits * GRID_DIGIT_WIDTH_EM * GRID_NUMBER_FONT_EM +
+    GRID_NUMBER_GAP_EM
   );
 }
 
@@ -61,7 +67,7 @@ export function gridNumberGutterEm(count: number): number {
  * a `width` x `height` box. Font size follows the card height, capped so long
  * names still fit a few words per line and GRID_NAME_LINES lines fit the card;
  * when that would go below the minimum font, the card keeps one line at the
- * minimum font instead (`lines: 1`).
+ * one-line font instead (`lines: 1`; at least the minimum font).
  */
 export function fitGrid(
   count: number,
@@ -92,24 +98,15 @@ export function fitGrid(
         oneLineFont,
         cellHeight / (GRID_NAME_LINES * GRID_NAME_LINE_HEIGHT * LINES_MARGIN),
       );
-      best =
-        twoLinesFont >= o.minFont
-          ? {
-              columns,
-              rows,
-              cellWidth,
-              cellHeight,
-              fontSize: twoLinesFont,
-              lines: GRID_NAME_LINES,
-            }
-          : {
-              columns,
-              rows,
-              cellWidth,
-              cellHeight,
-              fontSize: oneLineFont,
-              lines: 1,
-            };
+      const twoFit = twoLinesFont >= o.minFont;
+      best = {
+        columns,
+        rows,
+        cellWidth,
+        cellHeight,
+        fontSize: twoFit ? twoLinesFont : oneLineFont,
+        lines: twoFit ? GRID_NAME_LINES : 1,
+      };
     }
   }
   return (

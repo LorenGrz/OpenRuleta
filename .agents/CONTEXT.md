@@ -120,7 +120,7 @@ See AGENTS.md for detected commands.
   up to 60, none above, one font for all (`shortLabelFontSize`); a lone entry
   is written level. Grid cards wrap names onto two lines (`fitGrid` sizes the
   font for them), or keep one truncated line (`lines: 1`) once the minimum
-  font leaves no room for two; the card number sits in a side gutter
+  font leaves no room for two; the card number sits in a left gutter (none on the winning card)
   (`gridNumberGutterEm`). "Delete all" sits last in the menu, after a divider. The
   `Marquee` never pauses on hover (only `prefers-reduced-motion` stops it).
 

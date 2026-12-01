@@ -3,10 +3,13 @@ import { test } from "node:test";
 
 import {
   fitGrid,
+  GRID_DIGIT_WIDTH_EM,
   GRID_MIN_FONT,
   GRID_NAME_LINE_HEIGHT,
   GRID_NAME_LINES,
   GRID_NUMBER_FONT_EM,
+  GRID_NUMBER_GAP_EM,
+  GRID_NUMBER_INSET_EM,
   gridLastGapMs,
   gridNumberGutterEm,
   gridSweepSchedule,
@@ -39,7 +42,7 @@ test("fitGrid survives a zero-size container", () => {
 const twoLinesHeight = (font: number) =>
   GRID_NAME_LINES * GRID_NAME_LINE_HEIGHT * font;
 
-test("fitGrid: two lines fit every card, or one line at the minimum font", () => {
+test("fitGrid: two lines fit every card, or one line when they would need less than the minimum font", () => {
   for (const [count, w, h] of [
     [12, 832, 420],
     [40, 832, 420],
@@ -56,7 +59,7 @@ test("fitGrid: two lines fit every card, or one line at the minimum font", () =>
       assert.ok(twoLinesHeight(fit.fontSize) <= fit.cellHeight + 1e-9, where);
     } else {
       assert.equal(fit.lines, 1, where);
-      assert.equal(fit.fontSize, GRID_MIN_FONT, where);
+      assert.ok(fit.fontSize >= GRID_MIN_FONT, where);
       assert.ok(twoLinesHeight(GRID_MIN_FONT) > fit.cellHeight, where);
       assert.ok(GRID_NAME_LINE_HEIGHT * fit.fontSize <= fit.cellHeight, where);
     }
@@ -71,11 +74,16 @@ test("fitGrid: a few names get two lines, a crowded small stage one line", () =>
   assert.equal(crowded.fontSize, GRID_MIN_FONT);
 });
 
-test("gridNumberGutterEm: fits the widest card number with room to spare", () => {
+test("gridNumberGutterEm: inset + widest card number + free space before the name", () => {
+  assert.ok(GRID_NUMBER_GAP_EM > 0);
   for (const count of [1, 9, 10, 99, 120, 999, 1000]) {
     const digits = String(count).length;
-    const numberWidthEm = digits * 0.6 * GRID_NUMBER_FONT_EM;
-    assert.ok(gridNumberGutterEm(count) > numberWidthEm, `${count}`);
+    const numberWidthEm = digits * GRID_DIGIT_WIDTH_EM * GRID_NUMBER_FONT_EM;
+    assert.ok(
+      gridNumberGutterEm(count) >=
+        GRID_NUMBER_INSET_EM + numberWidthEm + GRID_NUMBER_GAP_EM - 1e-9,
+      `${count}`,
+    );
   }
   assert.ok(gridNumberGutterEm(120) > gridNumberGutterEm(99));
   assert.equal(gridNumberGutterEm(10), gridNumberGutterEm(99));

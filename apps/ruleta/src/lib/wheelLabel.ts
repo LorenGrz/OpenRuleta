@@ -9,20 +9,20 @@
  *  by the rim-to-hub distance and their height by the segment's width. */
 
 const RIM_RADIUS = 48;
-const TEXT_END_RADIUS = RIM_RADIUS - 3;
+/** Radius where a label ends, just inside the rim. */
+export const LABEL_TEXT_END_RADIUS = RIM_RADIUS - 3;
 /** Radius a label may reach towards the hub (the hub's radius is 12). */
 export const LABEL_TEXT_START_RADIUS = 14;
 /** Room for a label along the radius, rim end to hub end. */
-export const LABEL_TEXT_LENGTH = TEXT_END_RADIUS - LABEL_TEXT_START_RADIUS;
-const TEXT_LENGTH = LABEL_TEXT_LENGTH;
+export const LABEL_TEXT_LENGTH = LABEL_TEXT_END_RADIUS - LABEL_TEXT_START_RADIUS;
 /** Radius at which the segment width limits the stacked lines. */
 const WIDTH_RADIUS = 20;
 /** Average glyph width, in em. */
 export const LABEL_CHAR_WIDTH = 0.6;
-const CHAR_WIDTH = LABEL_CHAR_WIDTH;
 /** Share of a segment's width a label may fill. */
 export const LABEL_WIDTH_MARGIN = 0.85;
-const LINE_HEIGHT = 1.15;
+/** Line height of a two-line label, in em. */
+export const LABEL_LINE_HEIGHT = 1.15;
 const MAX_FONT = 4.2;
 const MIN_FONT = 1.6;
 const MAX_LINES = 2;
@@ -57,8 +57,8 @@ function fontFor(lines: string[], count: number): number {
     2 * WIDTH_RADIUS * Math.sin(halfSegment) * LABEL_WIDTH_MARGIN;
   return Math.min(
     MAX_FONT,
-    TEXT_LENGTH / (CHAR_WIDTH * longest),
-    available / (LINE_HEIGHT * lines.length),
+    LABEL_TEXT_LENGTH / (LABEL_CHAR_WIDTH * longest),
+    available / (LABEL_LINE_HEIGHT * lines.length),
   );
 }
 
@@ -78,12 +78,10 @@ export function fitLabel(name: string, count: number): LabelLayout {
   const best = options.reduce((a, b) => (b.fontSize > a.fontSize ? b : a));
 
   const fontSize = Math.max(best.fontSize, MIN_FONT);
-  const maxChars = Math.floor(TEXT_LENGTH / (CHAR_WIDTH * fontSize));
+  const maxChars = Math.floor(LABEL_TEXT_LENGTH / (LABEL_CHAR_WIDTH * fontSize));
   return { lines: best.lines.map((l) => clip(l, maxChars)), fontSize };
 }
 
-export const LABEL_TEXT_END_RADIUS = TEXT_END_RADIUS;
-export const LABEL_LINE_HEIGHT = LINE_HEIGHT;
 
 /** Up to this many entries the raffle wheel shows each first name. */
 export const FIRST_NAME_MAX_COUNT = 40;
@@ -120,7 +118,7 @@ export function shortLabel(name: string, count: number): string {
  * the rim: it must fit the radius (rim to hub) and the segment's width at the
  * label's inner end, the narrowest point it reaches.
  * Width at radius r: 2·r·sin(half)·LABEL_WIDTH_MARGIN; inner end:
- * r = END - CHAR_WIDTH·chars·f.
+ * r = END - LABEL_CHAR_WIDTH·chars·f.
  */
 function radialFont(chars: number, count: number): number {
   const half = (Math.min(360 / Math.max(count, 1), 180) / 2) * (Math.PI / 180);
@@ -128,8 +126,8 @@ function radialFont(chars: number, count: number): number {
   const c = Math.max(chars, 1);
   return Math.min(
     MAX_FONT,
-    TEXT_LENGTH / (CHAR_WIDTH * c),
-    (k * TEXT_END_RADIUS) / (1 + k * CHAR_WIDTH * c),
+    LABEL_TEXT_LENGTH / (LABEL_CHAR_WIDTH * c),
+    (k * LABEL_TEXT_END_RADIUS) / (1 + k * LABEL_CHAR_WIDTH * c),
   );
 }
 
@@ -158,7 +156,7 @@ export const SINGLE_LABEL_MAX_WIDTH = 64;
 export function singleLabelFontSize(text: string): number {
   return Math.min(
     SINGLE_LABEL_MAX_FONT,
-    SINGLE_LABEL_MAX_WIDTH / (CHAR_WIDTH * Math.max(text.length, 1)),
+    SINGLE_LABEL_MAX_WIDTH / (LABEL_CHAR_WIDTH * Math.max(text.length, 1)),
   );
 }
 

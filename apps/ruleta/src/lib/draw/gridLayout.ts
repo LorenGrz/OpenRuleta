@@ -6,6 +6,11 @@ export type GridFit = {
   cellWidth: number;
   cellHeight: number;
   fontSize: number;
+  /**
+   * Lines a long name may take: GRID_NAME_LINES, or 1 (cut with an ellipsis)
+   * when even the minimum font leaves no room for two.
+   */
+  lines: 1 | typeof GRID_NAME_LINES;
 };
 
 export type GridFitOptions = {
@@ -22,18 +27,41 @@ export const GRID_NAME_LINES = 2;
 export const GRID_NAME_LINE_HEIGHT = 1.25;
 /** Room left above and below the lines, as a share of their height. */
 const LINES_MARGIN = 1.04;
+/** Smallest font (px) of a name card. */
+export const GRID_MIN_FONT = 11;
 
 const DEFAULT_FIT: GridFitOptions = {
   gap: 8,
   cardAspect: 4,
-  minFont: 11,
+  minFont: GRID_MIN_FONT,
   maxFont: 44,
 };
+
+/** Font size of a card's number, relative to the card's font. */
+export const GRID_NUMBER_FONT_EM = 0.5;
+/** Gap between the card's edge and its number, in the card's em. */
+export const GRID_NUMBER_INSET_EM = 0.25;
+/** Width of one digit of the number, in the number's em (tabular figures). */
+const DIGIT_WIDTH_EM = 0.62;
+
+/**
+ * Side padding of a name card, in em: wide enough for the card's number
+ * (up to `count`, in the top-left corner) plus a small gap, on both sides so
+ * the name stays centred and never runs under the number.
+ */
+export function gridNumberGutterEm(count: number): number {
+  const digits = String(Math.max(1, Math.floor(count))).length;
+  return (
+    GRID_NUMBER_INSET_EM * 2 + digits * DIGIT_WIDTH_EM * GRID_NUMBER_FONT_EM
+  );
+}
 
 /**
  * Picks the column count that gives every card the largest readable size in
  * a `width` x `height` box. Font size follows the card height, capped so long
- * names still fit a few words per line and GRID_NAME_LINES lines fit the card.
+ * names still fit a few words per line and GRID_NAME_LINES lines fit the card;
+ * when that would go below the minimum font, the card keeps one line at the
+ * minimum font instead (`lines: 1`).
  */
 export function fitGrid(
   count: number,
@@ -56,13 +84,32 @@ export function fitGrid(
     const score = Math.min(cellHeight, cellWidth / o.cardAspect);
     if (score > bestScore) {
       bestScore = score;
-      const linesFont =
-        cellHeight / (GRID_NAME_LINES * GRID_NAME_LINE_HEIGHT * LINES_MARGIN);
-      const fontSize = Math.max(
+      const oneLineFont = Math.max(
         o.minFont,
-        Math.min(o.maxFont, score * 0.42, linesFont),
+        Math.min(o.maxFont, score * 0.42),
       );
-      best = { columns, rows, cellWidth, cellHeight, fontSize };
+      const twoLinesFont = Math.min(
+        oneLineFont,
+        cellHeight / (GRID_NAME_LINES * GRID_NAME_LINE_HEIGHT * LINES_MARGIN),
+      );
+      best =
+        twoLinesFont >= o.minFont
+          ? {
+              columns,
+              rows,
+              cellWidth,
+              cellHeight,
+              fontSize: twoLinesFont,
+              lines: GRID_NAME_LINES,
+            }
+          : {
+              columns,
+              rows,
+              cellWidth,
+              cellHeight,
+              fontSize: oneLineFont,
+              lines: 1,
+            };
     }
   }
   return (
@@ -72,6 +119,7 @@ export function fitGrid(
       cellWidth: w,
       cellHeight: h / n,
       fontSize: o.minFont,
+      lines: 1,
     }
   );
 }

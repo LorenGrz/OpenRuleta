@@ -6,6 +6,9 @@ import { siteConfig } from "@openruleta/config";
 
 import {
   fitGrid,
+  GRID_NUMBER_FONT_EM,
+  GRID_NUMBER_INSET_EM,
+  gridNumberGutterEm,
   gridSweepSchedule,
   type GridHop,
 } from "@/lib/draw/gridLayout";
@@ -94,6 +97,13 @@ export function GridMode({
   });
 
   const fit = fitGrid(n, width, height, { gap: GAP });
+  // The number sits in a side gutter (both sides, so the name stays
+  // centred), never over a wrapped name's first line.
+  const gutter = `${gridNumberGutterEm(n)}em`;
+  // Its inset in its own em (the number's font is GRID_NUMBER_FONT_EM).
+  const numberInset = `${GRID_NUMBER_INSET_EM / GRID_NUMBER_FONT_EM}em`;
+  const nameClass =
+    fit.lines === 1 ? "min-w-0 truncate" : "line-clamp-2 min-w-0 break-words";
   // A highlight only means something for the run (and pool) it belongs to.
   const active =
     highlight && highlight.runId === runId && winnerIndex !== null
@@ -126,17 +136,20 @@ export function GridMode({
             const dimmed = (active?.done ?? false) && !won;
 
             let tone = "bg-white/5 text-white/80";
-            let style: CSSProperties | undefined;
+            let style: CSSProperties = {
+              paddingLeft: gutter,
+              paddingRight: gutter,
+            };
             if (won) {
               tone = "draw-win";
-              style = winStyle;
+              style = { ...style, ...winStyle };
             } else if (isCurrent) {
               // Only the card under the sweep lights up; the ones it already
               // passed snap straight back (no trail, no fade) so the slow
               // final hops read as a single moving light.
               tone = "bg-primary text-white";
             } else if (dimmed) {
-              style = { opacity: 0.55 };
+              style = { ...style, opacity: 0.55 };
             }
 
             return (
@@ -144,15 +157,21 @@ export function GridMode({
                 key={p.id}
                 title={p.name}
                 style={style}
-                className={`relative flex min-w-0 items-center justify-center overflow-hidden rounded-lg px-[0.6em] text-center font-semibold leading-tight ${tone}`}
+                className={`relative flex min-w-0 items-center justify-center overflow-hidden rounded-lg text-center font-semibold leading-tight ${tone}`}
               >
                 {/* Up to two lines (fitGrid sizes the font for them) before
-                    the ellipsis; a single long word breaks inside. */}
-                <span className="line-clamp-2 min-w-0 break-words">
-                  {p.name}
-                </span>
+                    the ellipsis, a single long word breaking inside; one
+                    line when even the minimum font leaves no room for two. */}
+                <span className={nameClass}>{p.name}</span>
                 {!won && (
-                  <span className="absolute left-1 top-0.5 text-[0.5em] font-normal text-white/25">
+                  <span
+                    className="absolute font-normal tabular-nums leading-tight text-white/25"
+                    style={{
+                      fontSize: `${GRID_NUMBER_FONT_EM}em`,
+                      left: numberInset,
+                      top: numberInset,
+                    }}
+                  >
                     {i + 1}
                   </span>
                 )}

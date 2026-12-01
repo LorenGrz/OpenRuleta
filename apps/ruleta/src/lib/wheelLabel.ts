@@ -1,14 +1,27 @@
-/** Layout of a full (multi-word) wheel label, in the wheel's 100-unit viewBox.
- *  The text runs along the radius, so its length is bounded by the rim-to-hub
- *  distance and its stacked lines by the segment's width near the hub. */
+/** Wheel label rules, in the wheel's 100-unit viewBox (pure, no config
+ *  imports; tested with node:test):
+ *  - `fitLabel`: a full (multi-word) label, one or two lines (prize wheel).
+ *  - `shortLabel` / `shortLabelFontSize`: the raffle's first name or
+ *    initials by entry count, one font for the whole wheel.
+ *  - `singleLabelFontSize`: the lone entry's name, written level.
+ *  - `isUpsideDown`: when a radial label must turn 180° to read upright.
+ *  Labels run along the radius and end at the rim, so their length is bounded
+ *  by the rim-to-hub distance and their height by the segment's width. */
 
 const RIM_RADIUS = 48;
 const TEXT_END_RADIUS = RIM_RADIUS - 3;
-const TEXT_START_RADIUS = 14;
-const TEXT_LENGTH = TEXT_END_RADIUS - TEXT_START_RADIUS;
+/** Radius a label may reach towards the hub (the hub's radius is 12). */
+export const LABEL_TEXT_START_RADIUS = 14;
+/** Room for a label along the radius, rim end to hub end. */
+export const LABEL_TEXT_LENGTH = TEXT_END_RADIUS - LABEL_TEXT_START_RADIUS;
+const TEXT_LENGTH = LABEL_TEXT_LENGTH;
 /** Radius at which the segment width limits the stacked lines. */
 const WIDTH_RADIUS = 20;
-const CHAR_WIDTH = 0.6;
+/** Average glyph width, in em. */
+export const LABEL_CHAR_WIDTH = 0.6;
+const CHAR_WIDTH = LABEL_CHAR_WIDTH;
+/** Share of a segment's width a label may fill. */
+export const LABEL_WIDTH_MARGIN = 0.85;
 const LINE_HEIGHT = 1.15;
 const MAX_FONT = 4.2;
 const MIN_FONT = 1.6;
@@ -40,7 +53,8 @@ function fontFor(lines: string[], count: number): number {
   const longest = Math.max(...lines.map((l) => l.length), 1);
   const halfSegment =
     (Math.min(360 / Math.max(count, 1), 180) / 2) * (Math.PI / 180);
-  const available = 2 * WIDTH_RADIUS * Math.sin(halfSegment) * 0.85;
+  const available =
+    2 * WIDTH_RADIUS * Math.sin(halfSegment) * LABEL_WIDTH_MARGIN;
   return Math.min(
     MAX_FONT,
     TEXT_LENGTH / (CHAR_WIDTH * longest),
@@ -105,11 +119,12 @@ export function shortLabel(name: string, count: number): string {
  * Largest font for a one-line radial label of `chars` characters that ends at
  * the rim: it must fit the radius (rim to hub) and the segment's width at the
  * label's inner end, the narrowest point it reaches.
- * Width at radius r: 2·r·sin(half)·0.85; inner end: r = END - CHAR_WIDTH·chars·f.
+ * Width at radius r: 2·r·sin(half)·LABEL_WIDTH_MARGIN; inner end:
+ * r = END - CHAR_WIDTH·chars·f.
  */
 function radialFont(chars: number, count: number): number {
   const half = (Math.min(360 / Math.max(count, 1), 180) / 2) * (Math.PI / 180);
-  const k = 2 * Math.sin(half) * 0.85;
+  const k = 2 * Math.sin(half) * LABEL_WIDTH_MARGIN;
   const c = Math.max(chars, 1);
   return Math.min(
     MAX_FONT,
@@ -131,9 +146,20 @@ export function shortLabelFontSize(
   return longest === 0 ? 0 : radialFont(longest, count);
 }
 
+/** Largest font of the lone label of a one-entry wheel. */
+export const SINGLE_LABEL_MAX_FONT = 6;
+/**
+ * Width the lone label may take: inside the chord where Wheel writes it
+ * (0.6 of the rim radius above the centre, about 77 units wide).
+ */
+export const SINGLE_LABEL_MAX_WIDTH = 64;
+
 /** Font of the lone label of a one-entry wheel, written level across it. */
 export function singleLabelFontSize(text: string): number {
-  return Math.min(6, 64 / (CHAR_WIDTH * Math.max(text.length, 1)));
+  return Math.min(
+    SINGLE_LABEL_MAX_FONT,
+    SINGLE_LABEL_MAX_WIDTH / (CHAR_WIDTH * Math.max(text.length, 1)),
+  );
 }
 
 /**

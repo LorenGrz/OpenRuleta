@@ -2,10 +2,18 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 
 import {
+  FIRST_NAME_MAX_CHARS,
   fitLabel,
   isUpsideDown,
+  LABEL_CHAR_WIDTH,
+  LABEL_TEXT_END_RADIUS,
+  LABEL_TEXT_LENGTH,
+  LABEL_TEXT_START_RADIUS,
+  LABEL_WIDTH_MARGIN,
   shortLabel,
   shortLabelFontSize,
+  SINGLE_LABEL_MAX_FONT,
+  SINGLE_LABEL_MAX_WIDTH,
   singleLabelFontSize,
 } from "./wheelLabel.ts";
 
@@ -28,7 +36,9 @@ test("fitLabel: a long name wraps to at most two lines and stays bounded at 16 p
   );
   assert.equal(lines.length, 2);
   assert.ok(fontSize >= 1.6);
-  for (const l of lines) assert.ok(l.length * 0.6 * fontSize <= 31 + 0.001);
+  for (const l of lines) {
+    assert.ok(l.length * LABEL_CHAR_WIDTH * fontSize <= LABEL_TEXT_LENGTH + 0.001);
+  }
 });
 
 test("fitLabel: text too long for the minimum font is cut with an ellipsis", () => {
@@ -45,7 +55,10 @@ test("shortLabel: first name up to 40 entries", () => {
 
 test("shortLabel: a long first name is cut to 12 characters with an ellipsis", () => {
   assert.equal(shortLabel("Maximilianoooo Pérez", 10), "Maximiliano…");
-  assert.equal(shortLabel("Maximilianoooo Pérez", 10).length, 12);
+  assert.equal(
+    shortLabel("Maximilianoooo Pérez", 10).length,
+    FIRST_NAME_MAX_CHARS,
+  );
   assert.equal(shortLabel("Bartholomewz Ruiz", 10), "Bartholomewz");
 });
 
@@ -60,9 +73,9 @@ test("shortLabel: no label from 61 entries, nor for a blank name", () => {
   assert.equal(shortLabel("   ", 5), "");
 });
 
-/** Width of a segment at radius r (same 0.85 margin as the layout). */
+/** Width of a segment at radius r (same margin as the layout). */
 function segmentWidth(count: number, r: number): number {
-  return 2 * r * Math.sin(Math.PI / count) * 0.85;
+  return 2 * r * Math.sin(Math.PI / count) * LABEL_WIDTH_MARGIN;
 }
 
 test("shortLabelFontSize: the longest label sets one size that fits its segment", () => {
@@ -70,10 +83,13 @@ test("shortLabelFontSize: the longest label sets one size that fits its segment"
     const labels = ["Ana", shortLabel("Maximilianoooo", count)];
     const f = shortLabelFontSize(labels, count);
     assert.ok(f > 0);
-    const length = 0.6 * 12 * f;
-    assert.ok(length <= 31 + 1e-9, `fits the radius at ${count}`);
-    const inner = 45 - length;
-    assert.ok(inner >= 14 - 1e-9, `clears the hub at ${count}`);
+    const length = LABEL_CHAR_WIDTH * FIRST_NAME_MAX_CHARS * f;
+    assert.ok(length <= LABEL_TEXT_LENGTH + 1e-9, `fits the radius at ${count}`);
+    const inner = LABEL_TEXT_END_RADIUS - length;
+    assert.ok(
+      inner >= LABEL_TEXT_START_RADIUS - 1e-9,
+      `clears the hub at ${count}`,
+    );
     if (count > 2) {
       assert.ok(f <= segmentWidth(count, inner) + 1e-9, `fits at ${count}`);
     }
@@ -93,9 +109,13 @@ test("shortLabelFontSize: 0 with no text", () => {
 });
 
 test("singleLabelFontSize: a long name gets a smaller font that fits across", () => {
-  assert.equal(singleLabelFontSize("Ana"), 6);
-  const f = singleLabelFontSize("Maximiliano…");
-  assert.ok(f <= 6 && 0.6 * 12 * f <= 64 + 1e-9);
+  assert.equal(singleLabelFontSize("Ana"), SINGLE_LABEL_MAX_FONT);
+  const name = "M".repeat(30);
+  const f = singleLabelFontSize(name);
+  assert.ok(f < SINGLE_LABEL_MAX_FONT);
+  assert.ok(
+    LABEL_CHAR_WIDTH * name.length * f <= SINGLE_LABEL_MAX_WIDTH + 1e-9,
+  );
 });
 
 test("isUpsideDown: only labels pointing into the left half flip", () => {

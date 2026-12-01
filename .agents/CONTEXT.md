@@ -112,5 +112,12 @@ See AGENTS.md for detected commands.
   before they appear, so the bar never grows; narrower bars wrap (lg).
 - Draw modes receive `DrawEntry[]` (`{ id, name }`); `Wheel` takes optional
   `fills`, `fullLabels` and `maxWidthClassName`.
+- Wheel labels (`lib/wheelLabel.ts`) are radial and end at the rim; one that
+  would read upside down (screen angle past 180°, `rotation` included) turns
+  180° (`isUpsideDown`). Raffle labels: first name up to 40 entries, initials
+  up to 60, none above, one font for all (`shortLabelFontSize`); a lone entry
+  is written level. Grid cards wrap names onto two lines (`fitGrid` sizes the
+  font for them). "Delete all" sits last in the menu, after a divider. The
+  `Marquee` never pauses on hover (only `prefers-reduced-motion` stops it).
 
 Last validated: 2026-11-29

@@ -1,10 +1,17 @@
 "use client";
 
-import { useState, type CSSProperties } from "react";
+import {
+  useCallback,
+  useEffect,
+  useRef,
+  useState,
+  type CSSProperties,
+} from "react";
 
 import { siteConfig } from "@openruleta/config";
 
 import {
+  fitFontSize,
   planSlotReel,
   slotIndexAt,
   slotPositionAt,
@@ -25,8 +32,29 @@ const SIDE_ROWS = 3;
 const VISIBLE_ROWS = SIDE_ROWS * 2 + 1;
 /** Rows rendered around the centre; one extra per side keeps the edges filled mid-scroll. */
 const OFFSETS = [-4, -3, -2, -1, 0, 1, 2, 3, 4] as const;
+/** Smallest a name ever shrinks to before it's allowed to wrap onto a second line. */
+const MIN_FONT_PX = 18;
+/**
+ * Largest a name's font grows to, as a fraction of the card's height — leaves
+ * headroom above and below the glyphs' own em box for ascenders,
+ * descenders and accents, which some fonts (e.g. Inter) draw outside it.
+ */
+const MAX_FONT_HEIGHT_RATIO = 0.46;
+/** Heuristic width-per-1px-of-font-size used only before the real font has loaded. */
+const FALLBACK_WIDTH_RATIO = 0.6;
 
 type Reel = { plan: SlotReelPlan; position: number; done: boolean };
+
+let measureCanvas: HTMLCanvasElement | null = null;
+
+/** Rendered width of `text` at a 1px font size, using `font` (a canvas font shorthand). */
+function measureWidthAt1px(text: string, font: string): number {
+  measureCanvas ??= document.createElement("canvas");
+  const ctx = measureCanvas.getContext("2d");
+  if (!ctx) return text.length * FALLBACK_WIDTH_RATIO;
+  ctx.font = font;
+  return ctx.measureText(text).width;
+}
 
 export function SlotMode({
   pool,
@@ -39,6 +67,54 @@ export function SlotMode({
   const [reel, setReel] = useState<Reel | null>(null);
   const settleOnce = useSettleOnce();
   const n = pool.length;
+
+  // Every card shares the same padded box, so the centre one alone tells us
+  // the real (post-layout) room available for text — no guessing at the
+  // padding Tailwind resolves it to. A callback ref is required: with an
+  // empty pool this component renders nothing on its first paint, so the
+  // card only shows up once participants load in.
+  const elRef = useRef<HTMLParagraphElement | null>(null);
+  const [rowSize, setRowSize] = useState({ width: 0, height: 0 });
+  const measureRow = useCallback((el: HTMLParagraphElement | null) => {
+    elRef.current = el;
+    if (!el) return;
+    const ro = new ResizeObserver(([entry]) => {
+      const { width, height } = entry.contentRect;
+      setRowSize((prev) =>
+        prev.width === width && prev.height === height
+          ? prev
+          : { width, height },
+      );
+    });
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, []);
+  const availableWidthPx = rowSize.width;
+  const rowHeightPx = rowSize.height;
+
+  // Canvas measureText only reports real glyph widths once the brand font
+  // has finished loading; before that it falls back to the default font and
+  // under-measures. Re-checked whenever fonts settle or the card (re)appears.
+  const [fontsReady, setFontsReady] = useState(false);
+  useEffect(() => {
+    let active = true;
+    document.fonts.ready.then(() => {
+      if (active) setFontsReady(true);
+    });
+    return () => {
+      active = false;
+    };
+  }, []);
+  const [font, setFont] = useState<string | null>(null);
+  useEffect(() => {
+    const el = elRef.current;
+    if (!fontsReady || !el) return;
+    const computed = getComputedStyle(el);
+    setFont(`${computed.fontWeight} 1px ${computed.fontFamily}`);
+  }, [fontsReady, rowSize]);
+
+  const widthAt1pxFor = (name: string): number =>
+    font ? measureWidthAt1px(name, font) : name.length * FALLBACK_WIDTH_RATIO;
 
   useDrawRun(runId, winnerIndex !== null, () => {
     if (winnerIndex === null || n === 0) return;
@@ -120,11 +196,27 @@ export function SlotMode({
           const isSelected = offset === selectedOffset;
           const won = isSelected && settledOnWinner;
           const top = `calc(var(--row) * ${SIDE_ROWS + offset - frac})`;
+
+          // Shrink to the measured width of this exact name in the loaded
+          // font, down to a legible floor; past it the name wraps to a second
+          // line instead of being cut off.
+          const maxFontPx =
+            rowHeightPx > 0 ? rowHeightPx * MAX_FONT_HEIGHT_RATIO : MIN_FONT_PX;
+          const widthAt1px = widthAt1pxFor(name);
+          const fontSizePx = fitFontSize(
+            widthAt1px,
+            availableWidthPx,
+            MIN_FONT_PX,
+            maxFontPx,
+          );
+          const wraps =
+            availableWidthPx > 0 && widthAt1px * MIN_FONT_PX > availableWidthPx;
           const style: CSSProperties = {
             transform: `scale(${1 - 0.06 * d})`,
             opacity: 1 - 0.18 * d,
-            // Long names shrink to fit the reel width instead of being cut off.
-            fontSize: `min(calc(var(--row) * 0.5), calc(150cqw / ${Math.max(8, name.length)}))`,
+            fontSize: `${fontSizePx}px`,
+            whiteSpace: wraps ? "normal" : "nowrap",
+            overflowWrap: wraps ? "anywhere" : undefined,
             ...(won
               ? {
                   backgroundColor: drawModes.winColor,
@@ -145,11 +237,12 @@ export function SlotMode({
               aria-hidden={offset !== 0}
             >
               <p
+                ref={offset === 0 ? measureRow : undefined}
                 title={name}
                 style={style}
-                className={`flex h-full items-center justify-center rounded-lg border px-6 text-center font-bold leading-none tracking-tight ${tone}`}
+                className={`flex h-full items-center justify-center rounded-lg border px-6 text-center font-bold leading-tight tracking-tight ${tone}`}
               >
-                <span className="truncate">{name}</span>
+                {name}
               </p>
             </div>
           );

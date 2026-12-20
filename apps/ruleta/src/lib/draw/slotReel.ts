@@ -47,3 +47,26 @@ export function slotIndexAt(plan: SlotReelPlan, position: number): number {
   const i = plan.startIndex + Math.floor(position);
   return ((i % plan.count) + plan.count) % plan.count;
 }
+
+/**
+ * Font size (px) that fits a name into `containerWidthPx`, given
+ * `textWidthAt1px` — that name's rendered width at a 1px font size (e.g.
+ * from canvas `measureText` with the real, loaded font). Text width scales
+ * ~linearly with font size, so dividing the available width by the 1px
+ * measurement gives the exact size that fills it, for any font and any
+ * accented or wide characters — unlike a character-count guess, which only
+ * holds for the font it was tuned against. Clamped to `[minFontPx,
+ * maxFontPx]`; callers should let the name wrap instead of shrinking past
+ * `minFontPx`.
+ */
+export function fitFontSize(
+  textWidthAt1px: number,
+  containerWidthPx: number,
+  minFontPx: number,
+  maxFontPx: number,
+): number {
+  if (maxFontPx <= 0) return 0;
+  if (textWidthAt1px <= 0 || containerWidthPx <= 0) return maxFontPx;
+  const ideal = containerWidthPx / textWidthAt1px;
+  return Math.min(maxFontPx, Math.max(minFontPx, ideal));
+}

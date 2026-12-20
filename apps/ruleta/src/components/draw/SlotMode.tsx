@@ -1,10 +1,17 @@
 "use client";
 
-import { useState, type CSSProperties } from "react";
+import {
+  useCallback,
+  useEffect,
+  useRef,
+  useState,
+  type CSSProperties,
+} from "react";
 
 import { siteConfig } from "@openruleta/config";
 
 import {
+  fitFontSize,
   planSlotReel,
   slotIndexAt,
   slotPositionAt,
@@ -22,8 +29,29 @@ const REDUCED_DURATION_MS = 600;
 const HOLD_MS = 450;
 /** Rows rendered around the centre; ±2 keeps the edges filled mid-scroll. */
 const OFFSETS = [-2, -1, 0, 1, 2] as const;
+/** Smallest a name ever shrinks to before it's allowed to wrap onto a second line. */
+const MIN_FONT_PX = 18;
+/**
+ * Largest a name's font grows to, as a fraction of the row height — leaves
+ * headroom above and below the glyphs' own em box for ascenders,
+ * descenders and accents, which some fonts (e.g. Inter) draw outside it.
+ */
+const MAX_FONT_HEIGHT_RATIO = 0.46;
+/** Heuristic width-per-1px-of-font-size used only before the real font has loaded. */
+const FALLBACK_WIDTH_RATIO = 0.6;
 
 type Reel = { plan: SlotReelPlan; position: number; done: boolean };
+
+let measureCanvas: HTMLCanvasElement | null = null;
+
+/** Rendered width of `text` at a 1px font size, using `font` (a canvas font shorthand). */
+function measureWidthAt1px(text: string, font: string): number {
+  measureCanvas ??= document.createElement("canvas");
+  const ctx = measureCanvas.getContext("2d");
+  if (!ctx) return text.length * FALLBACK_WIDTH_RATIO;
+  ctx.font = font;
+  return ctx.measureText(text).width;
+}
 
 export function SlotMode({
   pool,
@@ -36,6 +64,60 @@ export function SlotMode({
   const [reel, setReel] = useState<Reel | null>(null);
   const settleOnce = useSettleOnce();
   const n = pool.length;
+
+  // Every row shares the same padded box, so the centre row alone tells us
+  // the real (post-layout) room available for text — no guessing at the
+  // padding Tailwind resolves it to. A callback ref (rather than
+  // `useElementSize`'s effect-on-mount, which only ever attaches once) is
+  // required here: with an empty pool this component renders nothing on
+  // its first paint, so the row doesn't exist yet when a plain ref's mount
+  // effect would run — it only shows up once participants load in.
+  const elRef = useRef<HTMLParagraphElement | null>(null);
+  const [rowSize, setRowSize] = useState({ width: 0, height: 0 });
+  const measureRow = useCallback((el: HTMLParagraphElement | null) => {
+    elRef.current = el;
+    if (!el) return;
+    const ro = new ResizeObserver(([entry]) => {
+      const { width, height } = entry.contentRect;
+      setRowSize((prev) =>
+        prev.width === width && prev.height === height
+          ? prev
+          : { width, height },
+      );
+    });
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, []);
+  const availableWidthPx = rowSize.width;
+  const rowHeightPx = rowSize.height;
+
+  // Canvas measureText only reports real glyph widths once the brand font
+  // (Inter, Montserrat, …) has actually finished loading; before that it
+  // silently falls back to the browser's default font and under-measures.
+  // Re-checked whenever fonts settle or the row (re)appears, so it's never
+  // stuck waiting on whichever of the two happened first.
+  const [fontsReady, setFontsReady] = useState(false);
+  useEffect(() => {
+    let active = true;
+    document.fonts.ready.then(() => {
+      if (active) setFontsReady(true);
+    });
+    return () => {
+      active = false;
+    };
+  }, []);
+  const [font, setFont] = useState<string | null>(null);
+  useEffect(() => {
+    const el = elRef.current;
+    if (!fontsReady || !el) return;
+    const computed = getComputedStyle(el);
+    setFont(`${computed.fontWeight} 1px ${computed.fontFamily}`);
+    // Re-reads once fonts are ready and whenever the row's own box changes,
+    // which also covers it (re)mounting after an empty-pool first paint.
+  }, [fontsReady, rowSize]);
+
+  const widthAt1pxFor = (name: string): number =>
+    font ? measureWidthAt1px(name, font) : name.length * FALLBACK_WIDTH_RATIO;
 
   useDrawRun(runId, winnerIndex !== null, () => {
     if (winnerIndex === null || n === 0) return;
@@ -111,6 +193,23 @@ export function SlotMode({
         const near = Math.min(1, d);
         const name = nameAt(offset);
         const isCentre = offset === 0;
+
+        // Shrink to the real, measured width of this exact name in the
+        // real, loaded font — never a character-count guess — down to a
+        // legible floor. Past that floor the name wraps to a second line
+        // instead of being cut off.
+        const maxFontPx =
+          rowHeightPx > 0 ? rowHeightPx * MAX_FONT_HEIGHT_RATIO : MIN_FONT_PX;
+        const widthAt1px = widthAt1pxFor(name);
+        const fontSizePx = fitFontSize(
+          widthAt1px,
+          availableWidthPx,
+          MIN_FONT_PX,
+          maxFontPx,
+        );
+        const wraps =
+          availableWidthPx > 0 && widthAt1px * MIN_FONT_PX > availableWidthPx;
+
         const style: CSSProperties = {
           top: `calc(var(--row) * ${1 + offset - frac})`,
           transform: `scale(${1 - 0.5 * near})`,
@@ -119,18 +218,24 @@ export function SlotMode({
             ? undefined
             : `blur(${(near * 3).toFixed(2)}px)`,
           color: isCentre && settledOnWinner ? drawModes.winColor : undefined,
-          // Long names shrink to fit the reel width instead of being cut off.
-          fontSize: `min(calc(var(--row) * 0.58), calc(150cqw / ${Math.max(8, name.length)}))`,
+          fontSize: `${fontSizePx}px`,
+          // Wrapping is the fallback once shrinking alone can't fit the
+          // name on one line. The row has no overflow-hidden of its own
+          // (only the reel's outer mask does), so a wrapped name is never
+          // clipped — it just grows past one line, same as any other text.
+          whiteSpace: wraps ? "normal" : "nowrap",
+          overflowWrap: wraps ? "anywhere" : undefined,
         };
         return (
           <p
             key={offset}
+            ref={isCentre ? measureRow : undefined}
             title={name}
             aria-hidden={!isCentre}
             style={style}
-            className="absolute inset-x-0 flex h-[var(--row)] items-center justify-center truncate px-6 text-center font-bold leading-none tracking-tight text-white"
+            className="absolute inset-x-0 flex h-[var(--row)] items-center justify-center px-6 text-center font-bold leading-tight tracking-tight text-white"
           >
-            <span className="truncate">{name}</span>
+            {name}
           </p>
         );
       })}

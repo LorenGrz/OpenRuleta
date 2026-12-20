@@ -5,11 +5,10 @@ import { useEffect, useId, useRef } from "react";
 import { siteConfig } from "@openruleta/config";
 
 import type { WinnerNotificationState } from "@/lib/useWinnerNotification";
+import { buttonClass } from "@/components/buttons";
+import { MODAL_OVERLAY, MODAL_PANEL, MODAL_TITLE } from "@/components/modal";
 
 const m = siteConfig.ruleta.messages;
-
-const FOCUS_RING =
-  "focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white";
 
 const FOCUSABLE =
   'button:not([disabled]), [href], input:not([disabled]), [tabindex]:not([tabindex="-1"])';
@@ -21,7 +20,7 @@ type Props = {
 };
 
 /**
- * Preview + status of the simulated winner email. Stacks above the winner /
+ * Preview + status of the winner email (real over SMTP, or simulated). Stacks above the winner /
  * winners modals: Esc is caught in the capture phase so it closes only this
  * dialog, Tab is trapped inside, and focus returns to the trigger on close.
  */
@@ -69,45 +68,47 @@ export function EmailPreviewModal({ state, onClose, onRetry }: Props) {
   }, [onClose]);
 
   const preview = state.status === "sent" ? state.result.preview : null;
+  // Only warn once the server says nothing was delivered (no SMTP configured).
+  const simulated = state.status === "sent" && state.result.simulated;
   const to = preview?.to ?? state.participant.email;
 
   return (
     <div
       onClick={onClose}
-      className="fixed inset-0 z-[150] flex items-center justify-center bg-black/80 p-4 backdrop-blur-sm"
+      // Above the other dialogs: it opens on top of the winner modals.
+      className={`${MODAL_OVERLAY} z-[150]`}
     >
       <div
         ref={dialogRef}
         role="dialog"
         aria-modal="true"
         aria-labelledby={titleId}
-        aria-describedby={noteId}
+        aria-describedby={simulated ? noteId : undefined}
         onClick={(e) => e.stopPropagation()}
-        className="flex max-h-[85vh] w-full max-w-lg flex-col rounded-2xl border border-white/10 bg-[#1b1b1b] text-left shadow-2xl"
+        className={`flex max-h-[85vh] w-full max-w-lg flex-col text-left ${MODAL_PANEL}`}
       >
         <header className="flex items-center justify-between gap-3 border-b border-white/10 px-6 py-4">
-          <h3
-            id={titleId}
-            className="text-sm font-semibold uppercase tracking-[0.2em] text-[#abc7ff]"
-          >
+          <h3 id={titleId} className={MODAL_TITLE}>
             {m.emailPreviewHeading}
           </h3>
           <button
             ref={closeRef}
             onClick={onClose}
-            className={`rounded-lg bg-white/10 px-3 py-1.5 text-xs font-medium text-white/80 transition hover:bg-white/20 ${FOCUS_RING}`}
+            className={buttonClass("secondary", "sm")}
           >
             {m.close}
           </button>
         </header>
 
         <div className="flex-1 overflow-y-auto px-6 py-4">
-          <p
-            id={noteId}
-            className="mb-4 rounded-lg border border-amber-400/30 bg-amber-400/10 px-3 py-2 text-xs text-amber-200"
-          >
-            {m.emailSimulatedNote}
-          </p>
+          {simulated && (
+            <p
+              id={noteId}
+              className="mb-4 rounded-lg border border-amber-400/30 bg-amber-400/10 px-3 py-2 text-xs text-amber-200"
+            >
+              {m.emailSimulatedNote}
+            </p>
+          )}
 
           <dl className="grid grid-cols-[auto_1fr] gap-x-4 gap-y-2 text-sm">
             <dt className="text-white/40">{m.emailTo}</dt>
@@ -128,7 +129,7 @@ export function EmailPreviewModal({ state, onClose, onRetry }: Props) {
                 {m.emailBody}
               </p>
               {/* Plain text on purpose: never inject the HTML part. */}
-              <pre className="whitespace-pre-wrap break-words rounded-lg border border-white/10 bg-[#151515] p-4 font-sans text-sm text-white/90">
+              <pre className="whitespace-pre-wrap break-words rounded-lg border border-white/10 bg-panel-sunken p-4 font-sans text-sm text-white/90">
                 {preview.text}
               </pre>
             </div>
@@ -142,7 +143,7 @@ export function EmailPreviewModal({ state, onClose, onRetry }: Props) {
             )}
             {state.status === "sent" && (
               <span className="font-semibold text-green-400">
-                {m.emailSent}
+                {state.result.simulated ? m.emailSent : m.emailDelivered}
                 <span className="ml-2 font-mono text-[11px] font-normal text-white/40">
                   {m.emailMessageId}: {state.result.messageId}
                 </span>
@@ -156,7 +157,7 @@ export function EmailPreviewModal({ state, onClose, onRetry }: Props) {
               </p>
               <button
                 onClick={onRetry}
-                className={`flex-none rounded-lg bg-primary px-3 py-1.5 text-xs font-semibold text-white transition hover:bg-primary-hover ${FOCUS_RING}`}
+                className={`flex-none ${buttonClass("primary", "sm")}`}
               >
                 {m.retry}
               </button>

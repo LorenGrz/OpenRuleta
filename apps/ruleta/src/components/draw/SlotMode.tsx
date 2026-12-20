@@ -27,12 +27,15 @@ const REDUCED_STEPS = 3;
 const REDUCED_DURATION_MS = 600;
 /** Pause on the winner before the modal opens. */
 const HOLD_MS = 450;
-/** Rows rendered around the centre; ±2 keeps the edges filled mid-scroll. */
-const OFFSETS = [-2, -1, 0, 1, 2] as const;
+/** Names visible on each side of the selected one. */
+const SIDE_ROWS = 3;
+const VISIBLE_ROWS = SIDE_ROWS * 2 + 1;
+/** Rows rendered around the centre; one extra per side keeps the edges filled mid-scroll. */
+const OFFSETS = [-4, -3, -2, -1, 0, 1, 2, 3, 4] as const;
 /** Smallest a name ever shrinks to before it's allowed to wrap onto a second line. */
 const MIN_FONT_PX = 18;
 /**
- * Largest a name's font grows to, as a fraction of the row height — leaves
+ * Largest a name's font grows to, as a fraction of the card's height — leaves
  * headroom above and below the glyphs' own em box for ascenders,
  * descenders and accents, which some fonts (e.g. Inter) draw outside it.
  */
@@ -65,13 +68,11 @@ export function SlotMode({
   const settleOnce = useSettleOnce();
   const n = pool.length;
 
-  // Every row shares the same padded box, so the centre row alone tells us
+  // Every card shares the same padded box, so the centre one alone tells us
   // the real (post-layout) room available for text — no guessing at the
-  // padding Tailwind resolves it to. A callback ref (rather than
-  // `useElementSize`'s effect-on-mount, which only ever attaches once) is
-  // required here: with an empty pool this component renders nothing on
-  // its first paint, so the row doesn't exist yet when a plain ref's mount
-  // effect would run — it only shows up once participants load in.
+  // padding Tailwind resolves it to. A callback ref is required: with an
+  // empty pool this component renders nothing on its first paint, so the
+  // card only shows up once participants load in.
   const elRef = useRef<HTMLParagraphElement | null>(null);
   const [rowSize, setRowSize] = useState({ width: 0, height: 0 });
   const measureRow = useCallback((el: HTMLParagraphElement | null) => {
@@ -92,10 +93,8 @@ export function SlotMode({
   const rowHeightPx = rowSize.height;
 
   // Canvas measureText only reports real glyph widths once the brand font
-  // (Inter, Montserrat, …) has actually finished loading; before that it
-  // silently falls back to the browser's default font and under-measures.
-  // Re-checked whenever fonts settle or the row (re)appears, so it's never
-  // stuck waiting on whichever of the two happened first.
+  // has finished loading; before that it falls back to the default font and
+  // under-measures. Re-checked whenever fonts settle or the card (re)appears.
   const [fontsReady, setFontsReady] = useState(false);
   useEffect(() => {
     let active = true;
@@ -112,8 +111,6 @@ export function SlotMode({
     if (!fontsReady || !el) return;
     const computed = getComputedStyle(el);
     setFont(`${computed.fontWeight} 1px ${computed.fontFamily}`);
-    // Re-reads once fonts are ready and whenever the row's own box changes,
-    // which also covers it (re)mounting after an empty-pool first paint.
   }, [fontsReady, rowSize]);
 
   const widthAt1pxFor = (name: string): number =>
@@ -181,64 +178,99 @@ export function SlotMode({
     return pool[idx]?.name ?? "";
   };
 
+  // The card sitting in the selection window: the one closest to the centre.
+  const selectedOffset = Math.round(frac);
+  const accent = settledOnWinner ? drawModes.winColor : "var(--color-primary)";
+
   return (
     <div
-      className="relative w-full max-w-6xl overflow-hidden [container-type:inline-size] [--row:clamp(4.5rem,15dvh,10rem)] [mask-image:linear-gradient(to_bottom,transparent,black_28%,black_72%,transparent)]"
-      style={{ height: "calc(var(--row) * 3)" }}
+      className="relative w-full max-w-6xl overflow-hidden [container-type:inline-size] [--row:clamp(2.25rem,7dvh,5.5rem)]"
+      style={{ height: `calc(var(--row) * ${VISIBLE_ROWS})` }}
       aria-live="off"
     >
-      {OFFSETS.map((offset) => {
-        // Distance of this row from the centre line, in rows.
-        const d = Math.min(1.6, Math.abs(offset - frac));
-        const near = Math.min(1, d);
-        const name = nameAt(offset);
-        const isCentre = offset === 0;
+      <div className="absolute inset-0 [mask-image:linear-gradient(to_bottom,transparent,black_12%,black_88%,transparent)]">
+        {OFFSETS.map((offset) => {
+          // Distance of this row from the centre line, in rows.
+          const d = Math.min(SIDE_ROWS, Math.abs(offset - frac));
+          const name = nameAt(offset);
+          const isSelected = offset === selectedOffset;
+          const won = isSelected && settledOnWinner;
+          const top = `calc(var(--row) * ${SIDE_ROWS + offset - frac})`;
 
-        // Shrink to the real, measured width of this exact name in the
-        // real, loaded font — never a character-count guess — down to a
-        // legible floor. Past that floor the name wraps to a second line
-        // instead of being cut off.
-        const maxFontPx =
-          rowHeightPx > 0 ? rowHeightPx * MAX_FONT_HEIGHT_RATIO : MIN_FONT_PX;
-        const widthAt1px = widthAt1pxFor(name);
-        const fontSizePx = fitFontSize(
-          widthAt1px,
-          availableWidthPx,
-          MIN_FONT_PX,
-          maxFontPx,
-        );
-        const wraps =
-          availableWidthPx > 0 && widthAt1px * MIN_FONT_PX > availableWidthPx;
+          // Shrink to the measured width of this exact name in the loaded
+          // font, down to a legible floor; past it the name wraps to a second
+          // line instead of being cut off.
+          const maxFontPx =
+            rowHeightPx > 0 ? rowHeightPx * MAX_FONT_HEIGHT_RATIO : MIN_FONT_PX;
+          const widthAt1px = widthAt1pxFor(name);
+          const fontSizePx = fitFontSize(
+            widthAt1px,
+            availableWidthPx,
+            MIN_FONT_PX,
+            maxFontPx,
+          );
+          const wraps =
+            availableWidthPx > 0 && widthAt1px * MIN_FONT_PX > availableWidthPx;
+          const style: CSSProperties = {
+            transform: `scale(${1 - 0.06 * d})`,
+            opacity: 1 - 0.18 * d,
+            fontSize: `${fontSizePx}px`,
+            whiteSpace: wraps ? "normal" : "nowrap",
+            overflowWrap: wraps ? "anywhere" : undefined,
+            ...(won
+              ? {
+                  backgroundColor: drawModes.winColor,
+                  color: drawModes.winInk,
+                }
+              : {}),
+          };
+          const tone = won
+            ? "draw-win border-transparent"
+            : isSelected
+              ? "border-transparent bg-primary text-white"
+              : "border-white/10 bg-white/[0.06] text-white/85";
+          return (
+            <div
+              key={offset}
+              className="absolute inset-x-0 h-[var(--row)] py-1 pr-[calc(var(--row)*0.7)]"
+              style={{ top }}
+              aria-hidden={offset !== 0}
+            >
+              <p
+                ref={offset === 0 ? measureRow : undefined}
+                title={name}
+                style={style}
+                className={`flex h-full items-center justify-center rounded-lg border px-6 text-center font-bold leading-tight tracking-tight ${tone}`}
+              >
+                {name}
+              </p>
+            </div>
+          );
+        })}
+      </div>
 
-        const style: CSSProperties = {
-          top: `calc(var(--row) * ${1 + offset - frac})`,
-          transform: `scale(${1 - 0.5 * near})`,
-          opacity: 1 - 0.7 * near,
-          filter: reducedMotion
-            ? undefined
-            : `blur(${(near * 3).toFixed(2)}px)`,
-          color: isCentre && settledOnWinner ? drawModes.winColor : undefined,
-          fontSize: `${fontSizePx}px`,
-          // Wrapping is the fallback once shrinking alone can't fit the
-          // name on one line. The row has no overflow-hidden of its own
-          // (only the reel's outer mask does), so a wrapped name is never
-          // clipped — it just grows past one line, same as any other text.
-          whiteSpace: wraps ? "normal" : "nowrap",
-          overflowWrap: wraps ? "anywhere" : undefined,
-        };
-        return (
-          <p
-            key={offset}
-            ref={isCentre ? measureRow : undefined}
-            title={name}
-            aria-hidden={!isCentre}
-            style={style}
-            className="absolute inset-x-0 flex h-[var(--row)] items-center justify-center px-6 text-center font-bold leading-tight tracking-tight text-white"
-          >
-            {name}
-          </p>
-        );
-      })}
+      {/* Selection window: fixed frame on the centre row plus an arrow on the
+          right pointing at it, so it is never ambiguous which name is drawn. */}
+      <div
+        aria-hidden
+        className="pointer-events-none absolute inset-x-0 h-[var(--row)] py-0.5 pr-[calc(var(--row)*0.7)]"
+        style={{ top: `calc(var(--row) * ${SIDE_ROWS})` }}
+      >
+        <div
+          className="h-full rounded-xl border-[3px]"
+          style={{ borderColor: accent }}
+        />
+      </div>
+      <svg
+        aria-hidden
+        viewBox="0 0 20 24"
+        className="pointer-events-none absolute right-0 h-[calc(var(--row)*0.6)] w-[calc(var(--row)*0.5)]"
+        style={{
+          top: `calc(var(--row) * ${SIDE_ROWS + 0.2})`,
+        }}
+      >
+        <path d="M20 0 L0 12 L20 24 Z" fill={accent} />
+      </svg>
     </div>
   );
 }

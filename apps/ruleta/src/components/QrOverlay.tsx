@@ -4,6 +4,7 @@
 import { useEffect } from "react";
 
 import { siteConfig } from "@openruleta/config";
+import { buttonClass } from "@/components/buttons";
 
 const m = siteConfig.ruleta.messages;
 
@@ -25,7 +26,7 @@ export function QrOverlay({ onClose }: { onClose: () => void }) {
       />
       <button
         onClick={onClose}
-        className="absolute right-6 top-6 rounded-lg bg-white/10 px-4 py-2 text-sm font-medium text-white transition hover:bg-white/20"
+        className={`absolute right-6 top-6 ${buttonClass("secondary")}`}
       >
         {m.close}
       </button>

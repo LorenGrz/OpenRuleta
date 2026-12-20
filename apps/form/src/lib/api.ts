@@ -9,7 +9,7 @@ import { siteConfig } from "@openruleta/config";
 const m = siteConfig.form.messages;
 
 export async function submitParticipant(
-  input: ParticipantInput & { website?: string },
+  input: ParticipantInput & { consent: boolean; website?: string },
 ): Promise<SubmitResult> {
   let res: Response;
   try {

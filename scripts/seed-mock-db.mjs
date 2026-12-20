@@ -1,6 +1,8 @@
-// Writes a local mock database with N fake participants (default 100), to try
-// the draw modes with a crowded pool. Never touches Supabase: it only writes
-// the mock file, honouring OPENRULETA_MOCK_DB_FILE like packages/core/src/mock-db.ts.
+// Writes a local mock database with N fake participants (default 100) and the
+// example prize catalog (`siteConfig.ruleta.prizeCatalog.exampleSeed`), to try
+// the draw modes with a crowded pool and the prizes with quantities. Never
+// touches Supabase: it only writes the mock file, honouring
+// OPENRULETA_MOCK_DB_FILE like packages/core/src/mock-db.ts.
 //
 //   pnpm mock:seed            # 100 participants
 //   pnpm mock:seed --count 250
@@ -8,6 +10,10 @@ import { randomUUID } from "node:crypto";
 import { writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+
+// Plain TypeScript with no imports: Node strips the types natively, as it does
+// for apps/form/scripts/poster.mjs.
+import { siteConfig } from "../packages/config/src/index.ts";
 
 const FIRST = [
   "María",
@@ -92,13 +98,28 @@ const participants = Array.from({ length: count }, (_, i) => {
     name,
     // The index keeps every email unique (the real table enforces it).
     email: `${slugify(name)}.${i}@example.com`,
-    doc_last3: String(100 + ((i * 137) % 900)),
+    doc_last3: null,
+    document: String(20_000_000 + ((i * 1_370_137) % 30_000_000)),
     created_at: new Date(now - (count - i) * 60_000).toISOString(),
     won_at: null,
     prize: null,
     notified_at: null,
+    prize_id: null,
   };
 });
 
-writeFileSync(file, JSON.stringify({ participants }, null, 2));
-console.log(`mock db seeded — ${count} participants in ${file}`);
+// Same row shape as `public.prizes` (packages/core PrizeRow).
+const prizes = siteConfig.ruleta.prizeCatalog.exampleSeed.map((p, i) => ({
+  id: randomUUID(),
+  name: p.name,
+  sponsor: p.sponsor,
+  quantity: p.quantity,
+  logo_url: p.logoUrl,
+  sort_order: i,
+  created_at: new Date(now + i).toISOString(),
+}));
+
+writeFileSync(file, JSON.stringify({ participants, prizes }, null, 2));
+console.log(
+  `mock db seeded — ${count} participants and ${prizes.length} prizes in ${file}`,
+);

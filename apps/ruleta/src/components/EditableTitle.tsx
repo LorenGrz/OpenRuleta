@@ -4,6 +4,10 @@ import { useState, useSyncExternalStore } from "react";
 
 import { siteConfig } from "@openruleta/config";
 
+import { ICON_BUTTON } from "@/components/buttons";
+import { FOCUS_RING } from "@/components/focusRing";
+import { PencilIcon } from "@/components/icons";
+
 const STORAGE_KEY = `${siteConfig.slug}-ruleta-title`;
 const DEFAULT_TITLE = siteConfig.ruleta.defaultTitle;
 const m = siteConfig.ruleta.messages;
@@ -75,14 +79,12 @@ export function EditableTitle() {
     <button
       onClick={() => setEditing(true)}
       title={m.editTitle}
-      className="group inline-flex items-center gap-3 text-3xl font-bold text-white transition hover:text-white/80"
+      className={`inline-flex items-center gap-3 rounded-lg text-3xl font-bold text-white transition hover:text-white/80 ${FOCUS_RING}`}
     >
       <span>{title}</span>
-      <span
-        aria-hidden
-        className="text-base text-white/30 opacity-0 transition group-hover:opacity-100"
-      >
-        ✎
+      {/* Looks like the standard icon button; the whole title is the button. */}
+      <span aria-hidden className={ICON_BUTTON}>
+        <PencilIcon />
       </span>
     </button>
   );

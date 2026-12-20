@@ -1,10 +1,23 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import {
+  useCallback,
+  useEffect,
+  useId,
+  useMemo,
+  useRef,
+  useState,
+  type Dispatch,
+  type SetStateAction,
+} from "react";
 
 import { siteConfig } from "@openruleta/config";
+import type { ParticipantInput } from "@openruleta/core";
 import { Wordmark } from "@openruleta/ui";
 
+import { AppModeToggle } from "@/components/AppModeToggle";
+import { BatchRevealModal } from "@/components/BatchRevealModal";
+import { useConfirm } from "@/components/ConfirmDialog";
 import { CollaboratorCarousel } from "@/components/CollaboratorCarousel";
 import { DrawModeSelector } from "@/components/draw/DrawModeSelector";
 import { getDrawMode } from "@/components/draw/registry";
@@ -13,13 +26,31 @@ import { useDrawMode } from "@/components/draw/useDrawMode";
 import { useReducedMotion } from "@/components/draw/useReducedMotion";
 import { EditableTitle, useRaffleTitle } from "@/components/EditableTitle";
 import { HeaderMenu } from "@/components/HeaderMenu";
+import { ImportCsvModal } from "@/components/ImportCsvModal";
 import { EmailPreviewModal } from "@/components/EmailPreviewModal";
 import { ParticipantsPanel } from "@/components/ParticipantsPanel";
+import { PrizeCatalogModal } from "@/components/PrizeCatalogModal";
 import { QrOverlay } from "@/components/QrOverlay";
 import { SponsorCarousel } from "@/components/SponsorCarousel";
 import { WinnerModal } from "@/components/WinnerModal";
 import { WinnersModal } from "@/components/WinnersModal";
+import { usePrizeCatalog } from "@/components/usePrizeCatalog";
+import {
+  FREE_DRAW,
+  useBatchDraw,
+  useBatchSetup,
+  type Batch,
+} from "@/components/useBatchDraw";
+import { useSoundPreference } from "@/components/useSoundPreference";
 import { downloadCsv, toCsv } from "@/lib/csv";
+import { planAbsent } from "@/lib/batchDrawState";
+import {
+  chosenPrizeText,
+  countLabelText,
+  prizeOptionText,
+} from "@/lib/batchSetup";
+import { pickWinners } from "@/lib/pickWinners";
+import { winnersCsvRows } from "@/lib/winnersByPrize";
 import { useWinnerNotification } from "@/lib/useWinnerNotification";
 import { useSoundEngine } from "@/lib/sound/useSoundEngine";
 import {
@@ -27,47 +58,52 @@ import {
   deleteAllParticipants as deleteAllApi,
   deleteParticipant as deleteParticipantApi,
   fetchParticipants,
+  importParticipants as importParticipantsApi,
   resetWinners as resetWinnersApi,
   setWinnerPrize as setWinnerPrizeApi,
   undoWinner as undoWinnerApi,
   type Participant,
+  type Prize,
 } from "@/lib/api";
+import { fill, plural } from "@/lib/fill";
+import { buttonClass } from "@/components/buttons";
+import { FOCUS_RING } from "@/components/focusRing";
+import { NumberStepper } from "@/components/NumberStepper";
 
 const POLL_MS = 5000;
 const m = siteConfig.ruleta.messages;
-const SOUND_KEY = `${siteConfig.slug}-ruleta-sound`;
-const fill = (s: string, vars: Record<string, string>) =>
-  Object.entries(vars).reduce((acc, [k, v]) => acc.replaceAll(`{${k}}`, v), s);
+const bm = siteConfig.ruleta.batchDraw.messages;
 
+// Winners / reset size on the control bar: lg on a phone (wrapping row) and
+// from an 82rem bar, where two lg buttons always fit side by side in the
+// right column; md between 51rem and 82rem, where they may have to stack in
+// the reserved min-h-20 (two stacked md buttons: 2 x 36px + gap-2 = 80px).
+const ROUND_ACTION_SIZE =
+  "@min-[51rem]:px-4 @min-[51rem]:py-2 @min-[51rem]:text-sm @min-[82rem]:px-6 @min-[82rem]:py-3 @min-[82rem]:text-base";
 function csvFilename(prefix: string): string {
   return `${prefix}-${new Date().toISOString().slice(0, 10)}.csv`;
 }
 
-function downloadWinnersCsv(winners: Participant[]): void {
+// The sponsor column comes from the catalog by `prizeId` (empty without one).
+function downloadWinnersCsv(winners: Participant[], prizes: Prize[]): void {
   const csv = toCsv(
     siteConfig.ruleta.csv.headers,
-    winners.map((w) => [
-      w.name,
-      w.email,
-      w.docLast3,
-      w.prize ?? "",
-      w.wonAt ?? "",
-    ]),
+    winnersCsvRows(winners, prizes),
   );
   downloadCsv(csvFilename(siteConfig.ruleta.csv.filenamePrefix), csv);
 }
 
-// All participants, winners included — doc is exported raw (not masked):
-// the stored value is already just the last 3 digits, so masking it in the
-// CSV would only hide data the operator (who holds the service_role key)
-// already has full access to, with no added privacy benefit.
+// All participants, winners included — the full document is exported raw (not
+// masked). The full value does reach the operator's browser through the local
+// API (/api/participants), but it is only rendered in the CSVs: on-screen it
+// stays masked because the screen is projected.
 function downloadParticipantsCsv(participants: Participant[]): void {
   const csv = toCsv(
     siteConfig.ruleta.csv.participantsHeaders,
     participants.map((p) => [
       p.name,
       p.email,
-      p.docLast3,
+      p.document,
       p.createdAt,
       p.wonAt ?? "",
       p.prize ?? "",
@@ -79,14 +115,16 @@ function downloadParticipantsCsv(participants: Participant[]): void {
   );
 }
 
-export function RuletaClient() {
-  const [participants, setParticipants] = useState<Participant[]>([]);
-  // Session-only skips ("skip and spin again"): NOT persisted, that person did
-  // not win. Confirmed winners are excluded via won_at (Supabase).
-  const [skipIds, setSkipIds] = useState<Set<string>>(new Set());
+type Props = {
+  /** Session-only skips, owned by RuletaApp so they survive a mode switch. */
+  skipIds: Set<string>;
+  setSkipIds: Dispatch<SetStateAction<Set<string>>>;
+};
 
-  // Seeds the winner modal's prize field so the operator doesn't retype what
-  // is being raffled.
+export function RuletaClient({ skipIds, setSkipIds }: Props) {
+  const [participants, setParticipants] = useState<Participant[]>([]);
+  // Seeds the winner modal's prize field (empty catalog only) so the operator
+  // doesn't retype what is being raffled.
   const raffleTitle = useRaffleTitle();
 
   const [refreshing, setRefreshing] = useState(false);
@@ -95,25 +133,11 @@ export function RuletaClient() {
   const [deletingAll, setDeletingAll] = useState(false);
   const [showQr, setShowQr] = useState(false);
   const [showWinners, setShowWinners] = useState(false);
-  const [soundOn, setSoundOn] = useState(() => {
-    try {
-      return window.localStorage.getItem(SOUND_KEY) !== "off";
-    } catch {
-      return true;
-    }
-  });
-
-  function toggleSound() {
-    setSoundOn((on) => {
-      const next = !on;
-      try {
-        window.localStorage.setItem(SOUND_KEY, next ? "on" : "off");
-      } catch {
-        // ignored
-      }
-      return next;
-    });
-  }
+  const [showImport, setShowImport] = useState(false);
+  const [showPrizeCatalog, setShowPrizeCatalog] = useState(false);
+  // Prize catalog (database). Empty by default: the draw below is unchanged.
+  const prizeCatalog = usePrizeCatalog();
+  const [soundOn, toggleSound] = useSoundPreference();
   const [lastUpdated, setLastUpdated] = useState<Date | null>(null);
   const [loadError, setLoadError] = useState<string | null>(null);
 
@@ -123,6 +147,9 @@ export function RuletaClient() {
   // Frozen list the current spin resolves against.
   const poolRef = useRef<Participant[]>([]);
   const pendingIndexRef = useRef(0);
+  // Batch drawn by the current spin (a catalog prize was chosen), revealed
+  // on settle instead of the single-winner modal.
+  const pendingBatchRef = useRef<Batch | null>(null);
   // True only while a spin's animation is actually in flight (I2): guards
   // handleSettled against a stray call from a remounted draw mode (e.g. one
   // triggered by a mode switch from another tab) reopening/rewinding the
@@ -141,6 +168,8 @@ export function RuletaClient() {
   } | null>(null);
   const sound = useSoundEngine(soundOn);
   const reducedMotion = useReducedMotion();
+  // Every destructive action asks through the wheel's own dialog.
+  const { confirm, dialog: confirmDialog, open: confirmOpen } = useConfirm();
 
   const winners = useMemo(
     () =>
@@ -154,6 +183,15 @@ export function RuletaClient() {
     () => participants.filter((p) => !p.wonAt && !skipIds.has(p.id)),
     [participants, skipIds],
   );
+
+  // Batch draw (catalog prize + N). With an empty catalog `batchSetup.prize`
+  // is null and the single-winner draw below is unchanged.
+  const batchDraw = useBatchDraw();
+  const batchSetup = useBatchSetup(prizeCatalog.prizes, activePool.length);
+  const countInputId = useId();
+  const batchOpen = batchDraw.batch !== null;
+  // A drawn result (one winner or a batch) is waiting on the operator.
+  const awaitingConfirm = modalWinner !== null || batchOpen;
 
   const newestId = useMemo(() => {
     if (participants.length === 0) return null;
@@ -199,13 +237,13 @@ export function RuletaClient() {
 
     run();
     const id = setInterval(() => {
-      if (!spinning && !modalWinner && !busy) run();
+      if (!spinning && !modalWinner && !batchOpen && !busy) run();
     }, POLL_MS);
     return () => {
       cancelled = true;
       clearInterval(id);
     };
-  }, [spinning, modalWinner, busy, applyList]);
+  }, [spinning, modalWinner, batchOpen, busy, applyList]);
 
   async function manualRefresh() {
     setRefreshing(true);
@@ -218,9 +256,22 @@ export function RuletaClient() {
     }
   }
 
-  const canSpin = activePool.length > 0 && !spinning && !modalWinner && !busy;
+  const canSpin =
+    activePool.length > 0 &&
+    !spinning &&
+    !awaitingConfirm &&
+    !busy &&
+    (batchSetup.prize === null || batchSetup.count !== null);
+  const noParticipants = participants.length === 0;
+  // A chosen catalog prize with no units left: it stays chosen, Spin is off.
+  const soldOutPrize = batchSetup.soldOut ? batchSetup.prize : null;
+  const countLabel = countLabelText(batchSetup, bm);
+  const chosenPrize = chosenPrizeText(batchSetup, bm);
+  const poolEmpty = activePool.length === 0 && !noParticipants;
+  // Winners / reset show from the first winner or absentee of the round.
+  const hasRoundActions = winners.length > 0 || skipIds.size > 0;
   // The frozen pool and winner stay on stage until the winner is confirmed or skipped.
-  const drawInFlight = draw !== null && (spinning || modalWinner !== null);
+  const drawInFlight = draw !== null && (spinning || awaitingConfirm);
   // While a draw is in flight, keep rendering the mode it was spun with
   // (I2): a mode switch from another tab must not remount the running
   // scene, which would replay its animation and call onSettled() again.
@@ -230,7 +281,18 @@ export function RuletaClient() {
   function spin() {
     if (!canSpin) return;
     const pool = activePool;
-    const idx = Math.floor(Math.random() * pool.length);
+    let idx: number;
+    const { prize, count } = batchSetup;
+    if (prize && count !== null) {
+      // The animation lands on the batch's first winner.
+      const slots = pickWinners(pool, count, []);
+      if (slots.length === 0) return;
+      idx = pool.indexOf(slots[0]);
+      pendingBatchRef.current = { prize, slots };
+    } else {
+      idx = Math.floor(Math.random() * pool.length);
+      pendingBatchRef.current = null;
+    }
     poolRef.current = pool;
     pendingIndexRef.current = idx;
 
@@ -245,6 +307,39 @@ export function RuletaClient() {
     setSpinning(true);
   }
 
+  // Enter spins (projector-friendly), unless the operator is typing, a
+  // focused button would already handle Enter itself, or a dialog is open.
+  const spinRef = useRef(spin);
+  useEffect(() => {
+    spinRef.current = spin;
+  });
+  const overlayOpen =
+    showQr ||
+    showWinners ||
+    showImport ||
+    showPrizeCatalog ||
+    confirmOpen ||
+    notification.state.status !== "idle";
+  useEffect(() => {
+    if (overlayOpen) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key !== "Enter" || e.repeat) return;
+      if (e.altKey || e.ctrlKey || e.metaKey || e.shiftKey) return;
+      const el = e.target as HTMLElement | null;
+      if (
+        el?.closest(
+          "input, textarea, select, button, a, [contenteditable], [role=dialog]",
+        )
+      ) {
+        return;
+      }
+      e.preventDefault();
+      spinRef.current();
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [overlayOpen]);
+
   function handleSettled() {
     // Ignore a call with no spin in flight (I2): a remounted draw mode
     // replays its animation to completion, which would otherwise reopen
@@ -252,8 +347,52 @@ export function RuletaClient() {
     if (!spinningRef.current) return;
     spinningRef.current = false;
     setSpinning(false);
+    const batch = pendingBatchRef.current;
+    if (batch) {
+      pendingBatchRef.current = null;
+      batchDraw.open(batch.prize, batch.slots);
+      return;
+    }
     const w = poolRef.current[pendingIndexRef.current];
     if (w) setModalWinner(w);
+  }
+
+  // "Absent → redraw": the absentee joins the skipped (they survive a mode
+  // switch, like "remove and draw again") and only their place is redrawn.
+  function markAbsent(index: number) {
+    const batch = batchDraw.batch;
+    if (!batch || batchDraw.confirming) return;
+    const plan = planAbsent(batch.slots, index, skipIds);
+    if (!plan) return;
+    setSkipIds((s) => new Set(s).add(plan.absentId));
+    // `skipIds` is not updated until the next render: `plan.skipIds` already
+    // holds the absentee. The replacement is drawn inside the state update.
+    batchDraw.replaceSlot(index, activePool, plan.skipIds);
+  }
+
+  async function confirmBatch() {
+    const drawnPrizeId = batchDraw.batch?.prize.id ?? null;
+    const result = await batchDraw.confirm();
+    if (result === "ignored") return;
+    // Units left moved (or the stock was stale): refresh it either way.
+    prizeCatalog.reload().catch(() => undefined);
+    if (result === "failed") {
+      // A 409 means the list is stale too (someone already won elsewhere).
+      reload().catch(() => undefined);
+      return;
+    }
+    // The drawn prize becomes the explicit choice (`choiceAfterConfirm`):
+    // once it runs out it stays chosen and blocks the spin.
+    batchSetup.batchConfirmed(drawnPrizeId);
+    setBusy(true);
+    setLoadError(null);
+    try {
+      await reload();
+    } catch {
+      setLoadError(m.reloadFailed);
+    } finally {
+      setBusy(false);
+    }
   }
 
   async function confirmWinner(prize: string) {
@@ -307,9 +446,22 @@ export function RuletaClient() {
 
   async function undoWinner(id: string) {
     if (busy) return;
+    const winner = winners.find((w) => w.id === id);
+    const name = winner?.name ?? "";
+    // Only a catalog prize goes back to the list; a free-text one just clears.
+    const template = winner?.prizeId ? m.confirmUndo : m.confirmUndoFree;
+    const ok = await confirm({
+      title: m.undoWinner,
+      message: fill(template, { name }),
+      confirmLabel: m.undoWinner,
+      danger: true,
+    });
+    if (!ok) return;
     setBusy(true);
     try {
       await undoWinnerApi(id);
+      // The undone winner gives its catalog unit back.
+      prizeCatalog.reload().catch(() => undefined);
       await reload();
     } catch {
       setLoadError(m.undoFailed);
@@ -320,7 +472,13 @@ export function RuletaClient() {
 
   async function deleteParticipant(id: string, name: string) {
     if (deletingId || busy) return;
-    if (!window.confirm(fill(m.confirmDelete, { name }))) return;
+    const ok = await confirm({
+      title: m.deleteEntry,
+      message: fill(m.confirmDelete, { name }),
+      confirmLabel: m.deleteEntry,
+      danger: true,
+    });
+    if (!ok) return;
     setDeletingId(id);
     try {
       await deleteParticipantApi(id);
@@ -341,7 +499,17 @@ export function RuletaClient() {
     if (deletingAll || busy) return;
     const n = participants.length;
     if (n === 0) return;
-    if (!window.confirm(fill(m.confirmDeleteAll, { n: String(n) }))) return;
+    const ok = await confirm({
+      title: m.deleteAll,
+      message: fill(m.confirmDeleteAll, { n: String(n) }),
+      confirmLabel: m.deleteAll,
+      danger: true,
+      typeToConfirm: {
+        word: m.deleteAllConfirmWord,
+        label: fill(m.deleteAllConfirmLabel, { word: m.deleteAllConfirmWord }),
+      },
+    });
+    if (!ok) return;
     setDeletingAll(true);
     try {
       await deleteAllApi();
@@ -354,13 +522,62 @@ export function RuletaClient() {
     }
   }
 
+  function openImport() {
+    if (spinning || awaitingConfirm || busy) return;
+    setShowImport(true);
+  }
+
+  function openPrizeCatalog() {
+    if (spinning || awaitingConfirm || busy) return;
+    setShowPrizeCatalog(true);
+    // `remaining` moves with every confirmed / undone winner: refresh on open.
+    prizeCatalog.reload().catch(() => undefined);
+  }
+
+  // The winners modal groups by catalog prize with `remaining`: refresh it
+  // every time the modal opens.
+  const reloadPrizeCatalog = prizeCatalog.reload;
+  useEffect(() => {
+    if (showWinners) reloadPrizeCatalog().catch(() => undefined);
+  }, [showWinners, reloadPrizeCatalog]);
+
+  // Resolves with the server summary; rejects when the import fails so the
+  // modal can show the error and keep its preview. `busy` pauses the polling.
+  async function runImport(rows: ParticipantInput[]) {
+    setBusy(true);
+    try {
+      const result = await importParticipantsApi(rows);
+      try {
+        await reload();
+      } catch {
+        setLoadError(m.loadFailed);
+      }
+      return result;
+    } finally {
+      setBusy(false);
+    }
+  }
+
   async function resetRound() {
     if (busy) return;
-    const msg =
-      winners.length > 0
-        ? fill(m.confirmResetWithWinners, { n: String(winners.length) })
+    const n = winners.length;
+    const message =
+      n > 0
+        ? fill(
+            plural(n, {
+              one: m.confirmResetWithWinnersOne,
+              other: m.confirmResetWithWinners,
+            }),
+            { n: String(n) },
+          )
         : m.confirmReset;
-    if (!window.confirm(msg)) return;
+    const ok = await confirm({
+      title: m.resetDraw,
+      message,
+      confirmLabel: m.resetDraw,
+      danger: n > 0,
+    });
+    if (!ok) return;
     setBusy(true);
     try {
       await resetWinnersApi();
@@ -375,26 +592,35 @@ export function RuletaClient() {
 
   return (
     <div className="flex h-dvh flex-col bg-[#050505] text-white">
-      <header className="flex h-16 flex-none items-center justify-between border-b border-white/10 px-6">
+      <header className="flex min-h-16 flex-none flex-wrap items-center justify-between gap-x-3 gap-y-2 border-b border-white/10 px-4 py-2 lg:px-6">
         <Wordmark
           src={siteConfig.assets.logo}
           alt={siteConfig.name}
           className="h-11"
         />
-        <div className="flex items-center gap-3">
+        <div className="flex flex-wrap items-center justify-end gap-2 lg:gap-3">
+          <AppModeToggle
+            disabled={
+              spinning ||
+              awaitingConfirm ||
+              busy ||
+              overlayOpen ||
+              deletingId !== null ||
+              deletingAll
+            }
+          />
           <DrawModeSelector
             value={drawMode}
             onChange={setDrawMode}
-            disabled={spinning || modalWinner !== null}
+            disabled={spinning || awaitingConfirm}
           />
           <button
             onClick={() => setShowQr(true)}
-            className="rounded-lg bg-white/10 px-4 py-2 text-sm font-semibold text-white transition hover:bg-white/20"
+            className={`whitespace-nowrap ${buttonClass("secondary")}`}
           >
             {m.showQr}
           </button>
-          <span className="inline-flex items-center gap-1.5 rounded-md bg-green-500/10 px-2 py-1 text-xs font-medium text-green-400 ring-1 ring-inset ring-green-500/20">
-            <span className="h-1.5 w-1.5 rounded-full bg-green-400" />
+          <span className="hidden whitespace-nowrap rounded-md bg-green-500/10 px-2 py-1 text-xs font-medium text-green-400 ring-1 ring-inset ring-green-500/20 xl:inline-flex">
             {m.privateBadge}
           </span>
           <HeaderMenu
@@ -403,6 +629,10 @@ export function RuletaClient() {
             onExportParticipantsCsv={() =>
               downloadParticipantsCsv(participants)
             }
+            onImportCsv={openImport}
+            importDisabled={spinning || awaitingConfirm || busy}
+            onPrizeCatalog={openPrizeCatalog}
+            prizeCatalogDisabled={spinning || awaitingConfirm || busy}
             onDeleteAll={deleteAllParticipants}
             deletingAll={deletingAll}
             soundOn={soundOn}
@@ -411,16 +641,24 @@ export function RuletaClient() {
         </div>
       </header>
 
-      <div className="flex flex-1 overflow-hidden">
-        <main className="relative flex flex-1 flex-col overflow-hidden">
+      <div className="flex min-h-0 flex-1 flex-col overflow-y-auto md:flex-row md:overflow-hidden">
+        <main className="relative flex h-[85dvh] min-h-[560px] flex-none flex-col overflow-hidden md:h-auto md:min-h-0 md:flex-1">
           <div className="flex-none pt-3">
             <SponsorCarousel />
           </div>
 
-          <div className="flex min-h-0 flex-1 flex-col items-center justify-center gap-6 px-8">
+          <div className="flex min-h-0 flex-1 flex-col items-center justify-center gap-3 px-4 py-4 lg:gap-6 lg:px-8 lg:py-6">
             <EditableTitle />
 
-            <div className="flex min-h-0 w-full flex-1 items-center justify-center">
+            {/* The wheel caps at 820px (and shrinks on short screens via
+                its size container); the other modes fill the stage. */}
+            <div
+              className={`flex min-h-0 w-full flex-1 items-center justify-center ${
+                renderedDrawMode === "wheel"
+                  ? "max-h-[820px] [container-type:size]"
+                  : ""
+              }`}
+            >
               <ActiveDrawMode
                 key={renderedDrawMode}
                 pool={drawInFlight ? draw.pool : activePool}
@@ -432,41 +670,132 @@ export function RuletaClient() {
               />
             </div>
 
-            <div className="flex flex-col items-center gap-3">
-              <button
-                onClick={spin}
-                disabled={!canSpin}
-                className="rounded-pill bg-primary px-14 py-4 text-sm font-semibold uppercase tracking-wider text-white shadow-lg transition hover:scale-105 hover:bg-primary-hover active:scale-95 disabled:cursor-not-allowed disabled:opacity-40 disabled:hover:scale-100"
-              >
-                {spinning ? m.spinning : m.spin}
-              </button>
+            {/* One control bar across the stage, in the order the operator
+                uses it: prize + count → Spin → winners → reset. On a wide
+                enough bar it is a three-column grid with Spin in the centre
+                column, so Spin stays centred on the stage; the prize select
+                takes the free width of its column and shrinks (and
+                truncates) before prize + count would split; the chosen
+                prize's whole name is on the line below. The
+                winners / reset group sits in the right column, against Spin:
+                side by side when they fit, stacked otherwise. That column is
+                laid out (and its height reserved) before the buttons appear,
+                so the first winner or absentee never grows the bar and the
+                draw mode above keeps its size. A narrow bar wraps.
+                The messages share one line below it. */}
+            <div className="flex w-full flex-none flex-col items-center gap-2 lg:gap-3">
+              <div className="@container w-full">
+                <div className="flex w-full flex-wrap items-end justify-center gap-3 @min-[51rem]:grid @min-[51rem]:grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)]">
+                  {prizeCatalog.prizes.length > 0 && (
+                    <fieldset
+                      disabled={spinning || awaitingConfirm || busy}
+                      className="flex min-w-0 flex-nowrap items-end justify-center gap-2 disabled:opacity-50 @min-[51rem]:col-start-1 @min-[51rem]:justify-end"
+                    >
+                      <label className="flex min-w-0 max-w-[28rem] flex-1 flex-col gap-1 text-left">
+                        <span className="truncate text-sm font-medium text-white/60">
+                          {bm.prizeLabel}
+                        </span>
+                        {/* The chosen option shows only the name (its units
+                            left sit on the count label, its whole name on the
+                            line under the bar); the others keep them. */}
+                        <select
+                          value={batchSetup.selectValue}
+                          onChange={(e) =>
+                            batchSetup.selectPrize(e.target.value)
+                          }
+                          className={`h-11 w-full min-w-0 truncate rounded-lg border border-white/15 bg-panel-sunken px-3 text-base text-white outline-none transition focus:border-primary ${FOCUS_RING}`}
+                        >
+                          {prizeCatalog.prizes.map((p) => (
+                            <option
+                              key={p.id}
+                              value={p.id}
+                              disabled={p.remaining <= 0}
+                            >
+                              {prizeOptionText(p, batchSetup.selectValue, bm)}
+                            </option>
+                          ))}
+                          <option value={FREE_DRAW}>{bm.freeOption}</option>
+                        </select>
+                      </label>
+                      {countLabel !== null && (
+                        <div className="flex flex-none flex-col gap-1 text-left">
+                          <label
+                            htmlFor={countInputId}
+                            className="whitespace-nowrap text-sm font-medium text-white/60"
+                          >
+                            {countLabel}
+                          </label>
+                          <NumberStepper
+                            id={countInputId}
+                            value={batchSetup.countValue}
+                            onChange={batchSetup.setCountValue}
+                            onBlur={batchSetup.normalizeCount}
+                            min={1}
+                            max={batchSetup.max}
+                            label={bm.countLabel}
+                            invalid={batchSetup.count === null}
+                            size="lg"
+                          />
+                        </div>
+                      )}
+                    </fieldset>
+                  )}
 
-              {winners.length > 0 && (
-                <button
-                  onClick={() => setShowWinners(true)}
-                  className="rounded-lg bg-white/10 px-4 py-2 text-sm font-medium text-white/90 transition hover:bg-white/20"
-                >
-                  {fill(m.viewWinners, { n: String(winners.length) })}
-                </button>
-              )}
+                  <button
+                    onClick={spin}
+                    disabled={!canSpin}
+                    className="flex-none whitespace-nowrap rounded-pill bg-primary px-16 py-5 text-base font-semibold uppercase tracking-wider text-white shadow-lg transition hover:scale-105 hover:bg-primary-hover active:scale-95 disabled:cursor-not-allowed disabled:opacity-40 disabled:hover:scale-100 @min-[51rem]:col-start-2"
+                  >
+                    {spinning ? m.spinning : m.spin}
+                  </button>
 
-              {(skipIds.size > 0 || winners.length > 0) && (
-                <button
-                  onClick={resetRound}
-                  disabled={busy}
-                  className="text-sm text-white/50 underline transition hover:text-white disabled:opacity-40"
-                >
-                  {m.resetDraw}
-                </button>
-              )}
+                  {/* Rendered even while empty from 51rem: min-h-20 covers
+                      two stacked md buttons (80px) and one row of lg ones
+                      (48px), so the row is as tall before the buttons appear
+                      as after. */}
+                  <div
+                    className={`${hasRoundActions ? "flex" : "hidden @min-[51rem]:flex"} min-w-0 flex-wrap items-end justify-center gap-3 @min-[51rem]:col-start-3 @min-[51rem]:min-h-20 @min-[51rem]:content-end @min-[51rem]:justify-start @min-[51rem]:gap-2 @min-[82rem]:flex-nowrap`}
+                  >
+                    {winners.length > 0 && (
+                      <button
+                        onClick={() => setShowWinners(true)}
+                        className={`whitespace-nowrap ${buttonClass("secondary", "lg")} ${ROUND_ACTION_SIZE}`}
+                      >
+                        {fill(m.viewWinners, { n: String(winners.length) })}
+                      </button>
+                    )}
 
-              {activePool.length === 0 && participants.length > 0 && (
-                <p className="text-sm text-white/50">{m.poolEmpty}</p>
-              )}
-              {participants.length === 0 && (
-                <p className="text-sm text-white/50">{m.noParticipants}</p>
-              )}
-              {loadError && <p className="text-sm text-error">{loadError}</p>}
+                    {hasRoundActions && (
+                      <button
+                        onClick={resetRound}
+                        disabled={busy}
+                        className={`whitespace-nowrap ${buttonClass("ghost", "lg")} ${ROUND_ACTION_SIZE}`}
+                      >
+                        {m.resetDraw}
+                      </button>
+                    )}
+                  </div>
+                </div>
+              </div>
+
+              {/* Always laid out, one line tall (min-h-5) even when empty,
+                  so a message coming or going (switching prizes, "Other
+                  prize") never resizes the draw mode above. */}
+              <div className="flex min-h-5 flex-wrap justify-center gap-x-3 gap-y-1 text-sm">
+                {chosenPrize !== null && (
+                  <p className="text-white/70">{chosenPrize}</p>
+                )}
+                {soldOutPrize && (
+                  <p className="text-tint">
+                    {fill(bm.soldOutHint, { name: soldOutPrize.name })}
+                  </p>
+                )}
+                {poolEmpty && <p className="text-white/50">{m.poolEmpty}</p>}
+                {noParticipants && (
+                  <p className="text-white/50">{m.noParticipants}</p>
+                )}
+                {loadError && <p className="text-error">{loadError}</p>}
+              </div>
             </div>
           </div>
 
@@ -475,7 +804,7 @@ export function RuletaClient() {
           </div>
         </main>
 
-        <div className="w-80 flex-none md:w-96">
+        <div className="h-[70dvh] w-full flex-none md:h-auto md:w-80 lg:w-96">
           <ParticipantsPanel
             participants={participants}
             removedIds={skipIds}
@@ -491,20 +820,37 @@ export function RuletaClient() {
         <WinnerModal
           winner={modalWinner}
           busy={busy}
-          defaultPrize={raffleTitle}
+          // With a catalog the free draw is "Other prize": the operator types
+          // it, the draw title would be a wrong guess. Without one, the title.
+          defaultPrize={prizeCatalog.prizes.length > 0 ? "" : raffleTitle}
           onConfirm={confirmWinner}
           onSpinAgain={removeAndReopen}
+          onCancel={() => setModalWinner(null)}
           onNotify={() => notification.notify(modalWinner)}
           onClose={() => setModalWinner(null)}
+        />
+      )}
+
+      {batchDraw.batch && (
+        <BatchRevealModal
+          prize={batchDraw.batch.prize}
+          slots={batchDraw.batch.slots}
+          confirming={batchDraw.confirming}
+          error={batchDraw.error}
+          reducedMotion={reducedMotion}
+          onConfirm={confirmBatch}
+          onAbsent={markAbsent}
+          onCancel={batchDraw.discard}
         />
       )}
 
       {showWinners && (
         <WinnersModal
           winners={winners}
+          prizes={prizeCatalog.prizes}
           busy={busy}
           onClose={() => setShowWinners(false)}
-          onExportCsv={() => downloadWinnersCsv(winners)}
+          onExportCsv={() => downloadWinnersCsv(winners, prizeCatalog.prizes)}
           onUndo={undoWinner}
           onEditPrize={editPrize}
           onNotify={notification.notify}
@@ -522,7 +868,23 @@ export function RuletaClient() {
         />
       )}
 
+      {showImport && (
+        <ImportCsvModal
+          onClose={() => setShowImport(false)}
+          onImport={runImport}
+        />
+      )}
+
+      {showPrizeCatalog && (
+        <PrizeCatalogModal
+          catalog={prizeCatalog}
+          onClose={() => setShowPrizeCatalog(false)}
+        />
+      )}
+
       {showQr && <QrOverlay onClose={() => setShowQr(false)} />}
+
+      {confirmDialog}
     </div>
   );
 }

@@ -9,30 +9,11 @@ body {
   background-color: #050505;
 }
 
-/* Draw modes: the winning card breathes in the configured win colour. */
-@keyframes draw-win-pulse {
-  0%,
-  100% {
-    box-shadow: 0 0 0 0 var(--draw-win);
-    transform: scale(1);
-  }
-  50% {
-    box-shadow: 0 0 28px 4px var(--draw-win);
-    transform: scale(1.06);
-  }
-}
-
-.draw-win-pulse {
-  animation: draw-win-pulse 1.4s ease-in-out infinite;
+/* Draw modes: the winning card stays in the configured win colour (set
+   inline), above its neighbours. No pulse, no glow. */
+.draw-win {
   position: relative;
   z-index: 1;
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .draw-win-pulse {
-    animation: none;
-    box-shadow: 0 0 0 3px var(--draw-win);
-  }
 }
 
 /* Plinko: the winning ball zooms in over the board. */
@@ -54,5 +35,50 @@ body {
 @media (prefers-reduced-motion: reduce) {
   .plinko-finale {
     animation-duration: 0.01ms;
+  }
+}
+
+/* Batch reveal: the winner cards are dealt in one after another. */
+@keyframes batch-card-enter {
+  from {
+    opacity: 0;
+    transform: translateY(12px) scale(0.97);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+.batch-card-enter {
+  animation: batch-card-enter 0.45s cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .batch-card-enter {
+    animation: none;
+  }
+}
+
+/* Batch reveal: an absent winner's ticket flips over to the redrawn one. */
+@keyframes batch-card-redraw {
+  from {
+    opacity: 0;
+    transform: perspective(600px) rotateX(-55deg);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+.batch-card-redraw {
+  animation: batch-card-redraw 0.3s cubic-bezier(0.16, 1, 0.3, 1) both;
+  transform-origin: top center;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .batch-card-redraw {
+    animation: none;
   }
 }

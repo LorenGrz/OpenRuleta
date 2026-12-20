@@ -1,4 +1,11 @@
+import {
+  buildInFilter,
+  insertParticipantsBatch,
+  isUniqueViolation,
+  type BatchResult,
+} from "./batch.ts";
 import { isMockDb } from "./mock-db.ts";
+import { fetchAllPages, rowsFromPage, uniqueById } from "./pagination.ts";
 import { getSupabaseClient } from "./supabase.ts";
 import { isTransientDbError, withRetry } from "./retry.ts";
 import {
@@ -34,15 +41,6 @@ export class NotAWinnerError extends Error {
   }
 }
 
-function isUniqueViolation(err: unknown): boolean {
-  return (
-    typeof err === "object" &&
-    err !== null &&
-    "code" in err &&
-    (err as { code?: unknown }).code === "23505"
-  );
-}
-
 function cleanPrize(prize: string | null | undefined): string | null {
   const trimmed = (prize ?? "").trim();
   return trimmed.length > 0 ? trimmed : null;
@@ -74,7 +72,7 @@ export async function addParticipant(
       id: "",
       name: input.name,
       email: input.email,
-      docLast3: input.docLast3,
+      document: input.document.slice(-3),
       createdAt: new Date().toISOString(),
     };
   }
@@ -87,7 +85,7 @@ export async function addParticipant(
         const { error, status } = await supabase.from("participants").insert({
           name: input.name,
           email: input.email,
-          doc_last3: input.docLast3 ? input.docLast3 : null,
+          document: input.document ? input.document : null,
         });
         // supabase-js returns Postgres/PostgREST errors instead of throwing;
         // rethrow (with the HTTP status attached) so withRetry can classify.
@@ -102,12 +100,13 @@ export async function addParticipant(
   }
 
   // The anon key cannot read the row back (RLS). The form only needs the name
-  // and the masked document for the ticket, so return that.
+  // and the last 3 characters of the document for the ticket, so return that
+  // (never the full value).
   return {
     id: "",
     name: input.name,
     email: input.email,
-    docLast3: input.docLast3,
+    document: input.document.slice(-3),
     createdAt: new Date().toISOString(),
   };
 }
@@ -122,14 +121,57 @@ export async function listParticipants(): Promise<WinnerParticipant[]> {
   }
 
   const supabase = getSupabaseClient(true);
-  const { data, error } = await supabase
-    .from("participants")
-    .select(PARTICIPANT_COLUMNS)
-    .order("created_at", { ascending: true })
-    .returns<ParticipantRow[]>();
+  // Paginated: PostgREST truncates one response at 1000 rows. `id` breaks ties
+  // because an imported batch shares one created_at.
+  const rows = await fetchAllPages<ParticipantRow>(async (from, to) => {
+    const result = await supabase
+      .from("participants")
+      .select(PARTICIPANT_COLUMNS)
+      .order("created_at", { ascending: true })
+      .order("id", { ascending: true })
+      .range(from, to)
+      .returns<ParticipantRow[]>();
+    return rowsFromPage(result);
+  });
+  return uniqueById(rows).map(toWinnerParticipant);
+}
 
-  if (error) throw error;
-  return (data ?? []).map(toWinnerParticipant);
+/**
+ * Bulk-adds participants (CSV import) with the service_role key. Existing
+ * emails are skipped, never overwritten, so winners are untouched. Repeats in
+ * `inputs` count as duplicates.
+ */
+export async function addParticipantsBatch(
+  inputs: readonly ParticipantInput[],
+): Promise<BatchResult> {
+  if (isMockDb()) return (await loadMockStore()).mockAddParticipants(inputs);
+
+  const supabase = getSupabaseClient(true);
+  return insertParticipantsBatch(
+    {
+      async existingEmails(emails) {
+        const { data, error, status } = await supabase
+          .from("participants")
+          .select("email")
+          .filter("email", "in", buildInFilter(emails))
+          .returns<{ email: string }[]>();
+        if (error) throw Object.assign(error, { status });
+        return (data ?? []).map((r) => r.email);
+      },
+      async insert(rows) {
+        const { error, status } = await supabase.from("participants").insert(
+          rows.map((r) => ({
+            name: r.name,
+            email: r.email,
+            document: r.document ? r.document : null,
+            won_at: null,
+          })),
+        );
+        if (error) throw Object.assign(error, { status });
+      },
+    },
+    inputs,
+  );
 }
 
 /** One participant by id, or `null` when the id matches nobody. */
@@ -220,14 +262,14 @@ export async function markNotified(id: string): Promise<WinnerParticipant> {
   throw new NotAWinnerError();
 }
 
-/** Undo a single winner — back in the pool; clears prize and notified_at. */
+/** Undo a single winner — back in the pool; clears prize, prize_id and notified_at. */
 export async function unmarkWinner(id: string): Promise<void> {
   if (isMockDb()) return (await loadMockStore()).mockUnmarkWinner(id);
 
   const supabase = getSupabaseClient(true);
   const { error } = await supabase
     .from("participants")
-    .update({ won_at: null, prize: null, notified_at: null })
+    .update({ won_at: null, prize: null, notified_at: null, prize_id: null })
     .eq("id", id);
   if (error) throw error;
 }
@@ -269,14 +311,14 @@ export async function deleteAllParticipants(): Promise<number> {
   return count ?? 0;
 }
 
-/** Clears every winner mark, prize and notification — everyone back in the pool. */
+/** Clears every winner mark, prize (text and catalog id) and notification — everyone back in the pool. */
 export async function resetWinners(): Promise<void> {
   if (isMockDb()) return (await loadMockStore()).mockResetWinners();
 
   const supabase = getSupabaseClient(true);
   const { error } = await supabase
     .from("participants")
-    .update({ won_at: null, prize: null, notified_at: null })
+    .update({ won_at: null, prize: null, notified_at: null, prize_id: null })
     .not("won_at", "is", null);
   if (error) throw error;
 }

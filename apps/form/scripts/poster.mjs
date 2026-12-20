@@ -33,6 +33,7 @@ const HTML = path.join(ROOT, "scripts", ".poster.html");
 const p = siteConfig.poster;
 const font = p.font ?? "Montserrat";
 const logoCard = p.logoCard ?? true;
+const chipBackground = p.chipBackground ?? "#fff";
 
 const esc = (s) =>
   String(s)
@@ -84,7 +85,7 @@ const html = `<!doctype html><html lang="${esc(siteConfig.lang)}"><head><meta ch
   .support{margin-top:72px}
   .support-label{font-size:20px;font-weight:700;letter-spacing:.2em;color:rgba(255,255,255,.7);text-transform:uppercase}
   .chips{margin-top:20px;display:flex;flex-wrap:wrap;gap:14px}
-  .chip{background:#fff;border-radius:14px;height:76px;width:138px;display:flex;align-items:center;justify-content:center;padding:12px;text-align:center}
+  .chip{background:${chipBackground};border-radius:14px;height:76px;width:138px;display:flex;align-items:center;justify-content:center;padding:12px;text-align:center}
   .chip img{max-height:44px;max-width:112px;object-fit:contain}
   .chip--text{color:${p.ink};font-weight:700;font-size:14px;line-height:1.15;text-transform:uppercase;letter-spacing:.03em}
   .right{display:flex;flex-direction:column;align-items:center}

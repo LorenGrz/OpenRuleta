@@ -112,7 +112,9 @@ last]` (the third colour only paints the last segment when the count is odd)
   while it animates: opens the reveal at once).
   Reveal: `revealHeading` (`{prize}` / `{n}`), `revealHeadingOne`
   (`{prize}`), `cardAriaLabel` (`{n}` / `{total}`), `absentRedraw`,
-  `absentRedrawAriaLabel` (`{name}`), `emptySlot` (a place left empty when
+  `absentRedrawAriaLabel` (`{name}`), `donatedRedraw` /
+  `donatedRedrawAriaLabel` (`{name}`: the winner gives the prize away; the
+  place is redrawn and they stay in the draw for the next prizes), `emptySlot` (a place left empty when
   nobody is left to redraw), `confirmAll`, `confirming`, `cancel`. Confirm
   errors: `errorOutOfStock`, `errorAlreadyWon`, `errorConfirmFailed` (any
   other failure).

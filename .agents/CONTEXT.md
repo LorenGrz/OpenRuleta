@@ -61,11 +61,14 @@ See AGENTS.md for detected commands.
   with `assignPrizeBatch`. Batch state (`Batch = { prize, slots }`, slots in
   draw order, `null` = empty place) lives in `useBatchDraw`, over the pure
   reducer and guards of `lib/batchDrawState.ts` (double-confirm guard, a failed
-  confirm keeps the reveal open, `planAbsent`); the draw bar's prize and N rules
+  confirm keeps the reveal open, `planRedraw`); the draw bar's prize and N rules
   are `resolveBatchSetup` in `lib/batchSetup.ts`: a chosen prize that runs out
   stays chosen (`soldOut`, Spin off, `soldOutHint` under the bar), and a
   confirmed batch makes its prize the explicit choice. "Redraw" on a card (its
-  winner is absent) adds the absentee to `skipIds` and redraws only that place (`lib/redrawSlot.ts`,
+  winner is absent) adds the absentee to `skipIds` and redraws only that place;
+  "Donated" (the winner gives the prize away) redraws it the same way but
+  leaves them out of `skipIds`, so they play for the next prize (both never
+  come back into the same batch: the reducer's `absent`) (`lib/redrawSlot.ts`,
   pure: excludes the batch and the absentees); with nobody left the place is
   empty and "Confirm all" sends the filled ones (disabled with none).
 - `WinnersModal` groups winners by catalog prize once one has a `prizeId`

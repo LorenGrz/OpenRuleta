@@ -7,7 +7,7 @@ import {
   confirmErrorMessage,
   emptyBatchState,
   filledSlots,
-  planAbsent,
+  planRedraw,
   type BatchState,
 } from "./batchDrawState.ts";
 
@@ -250,17 +250,48 @@ test("filledSlots: drops the empty places and keeps the order", () => {
 
 // ── "Absent → redraw" ──────────────────────────────────────────────────────
 
-test("planAbsent: adds the absentee to skipIds without modifying the input", () => {
+test("planRedraw: an absentee joins skipIds, the input is not modified", () => {
   const skipIds = new Set(["x"]);
-  const plan = planAbsent([p("a"), p("b")], 1, skipIds);
+  const plan = planRedraw([p("a"), p("b")], 1, skipIds, "absent");
   assert.ok(plan);
-  assert.equal(plan.absentId, "b");
+  assert.equal(plan.leavingId, "b");
   assert.deepEqual([...plan.skipIds].sort(), ["b", "x"]);
   assert.deepEqual([...skipIds], ["x"]);
 });
 
-test("planAbsent: null for an empty place or an index out of range", () => {
-  assert.equal(planAbsent([p("a"), null], 1, new Set()), null);
-  assert.equal(planAbsent([p("a")], 3, new Set()), null);
-  assert.equal(planAbsent([p("a")], -1, new Set()), null);
+test("planRedraw: a donor stays in the pool for the next prize", () => {
+  const plan = planRedraw([p("a"), p("b")], 0, new Set(["x"]), "donated");
+  assert.ok(plan);
+  assert.equal(plan.leavingId, "a");
+  assert.deepEqual([...plan.skipIds], ["x"]);
+});
+
+test("batchReducer: a donor is never redrawn into the same batch", () => {
+  // The donor is still in the pool (not skipped) but this batch left them.
+  for (const seed of [1, 2, 3, 4, 5]) {
+    let state = onStage([p("a"), p("b")]);
+    const pool = [p("a"), p("b"), p("c"), p("d")];
+    state = batchReducer(state, {
+      type: "redraw",
+      index: 0,
+      pool,
+      absentIds: [],
+      seed,
+    });
+    state = batchReducer(state, {
+      type: "redraw",
+      index: 1,
+      pool,
+      absentIds: [],
+      seed: seed + 10,
+    });
+    const ids = state.batch?.slots.map((s) => s?.id) ?? [];
+    assert.ok(!ids.includes("a"), `seed ${seed}: donor a drawn again`);
+  }
+});
+
+test("planRedraw: null for an empty place or an index out of range", () => {
+  assert.equal(planRedraw([p("a"), null], 1, new Set(), "absent"), null);
+  assert.equal(planRedraw([p("a")], 3, new Set(), "donated"), null);
+  assert.equal(planRedraw([p("a")], -1, new Set(), "absent"), null);
 });

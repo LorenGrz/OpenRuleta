@@ -1,6 +1,7 @@
 /** State of the batch reveal as a pure reducer plus its guards (no React, no
  *  config imports; tested with node:test). `useBatchDraw` wires it to the
- *  API; `RuletaClient` uses {@link planAbsent} for "Absent → redraw". */
+ *  API; `RuletaClient` uses {@link planRedraw} for "Redraw" (absent) and
+ *  "Donated". */
 
 import { createRng } from "./draw/random.ts";
 import { redrawSlot } from "./redrawSlot.ts";
@@ -148,24 +149,39 @@ export function confirmErrorMessage(
   return messages.errorConfirmFailed;
 }
 
-export type AbsentPlan = {
-  /** The participant marked absent. */
-  absentId: string;
-  /** `skipIds` with the absentee added (a new set: the input is not modified). */
+/**
+ * Why a place is redrawn: its winner is `absent` (out of the draw for the
+ * session) or `donated` the prize (out of this batch only: back in the pool
+ * for the next prize).
+ */
+export type RedrawReason = "absent" | "donated";
+
+export type RedrawPlan = {
+  /** The participant leaving the place. */
+  leavingId: string;
+  /**
+   * `skipIds` after the redraw (a new set: the input is not modified): with
+   * the absentee added, unchanged for a donor.
+   */
   skipIds: Set<string>;
 };
 
 /**
- * "Absent → redraw": the participant at `index` joins the skipped, so they
- * stay out of the pool for the session (a mode switch included). Null for an
- * empty place or an index out of range.
+ * Plan of "Redraw" / "Donated" on the place at `index`. Either way the
+ * batch itself keeps the leaver out of its later redraws (the reducer's
+ * `absent`); only an absentee joins the skipped, so they stay out of the pool
+ * for the session (a mode switch included). Null for an empty place or an
+ * index out of range.
  */
-export function planAbsent<P extends Entry>(
+export function planRedraw<P extends Entry>(
   slots: readonly (P | null)[],
   index: number,
   skipIds: ReadonlySet<string>,
-): AbsentPlan | null {
-  const absent = Number.isInteger(index) ? slots[index] : undefined;
-  if (!absent) return null;
-  return { absentId: absent.id, skipIds: new Set(skipIds).add(absent.id) };
+  reason: RedrawReason,
+): RedrawPlan | null {
+  const leaving = Number.isInteger(index) ? slots[index] : undefined;
+  if (!leaving) return null;
+  const next = new Set(skipIds);
+  if (reason === "absent") next.add(leaving.id);
+  return { leavingId: leaving.id, skipIds: next };
 }

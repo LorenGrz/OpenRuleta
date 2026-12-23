@@ -54,6 +54,8 @@ type Props = {
   onConfirm: () => void;
   /** "Redraw" (the winner is absent) on the place at this index. */
   onAbsent: (index: number) => void;
+  /** "Donated" (the winner gives the prize away) on the place at this index. */
+  onDonated: (index: number) => void;
   /** Discards the batch: nobody wins. Also on Escape. */
   onCancel: () => void;
 };
@@ -61,7 +63,8 @@ type Props = {
 /**
  * Reveal of a batch draw: one ticket per winner, dealt in one after another,
  * then "Confirm all" (one atomic call) or cancel. Each ticket can be redrawn
- * when its winner is absent; only the replaced one animates again.
+ * when its winner is absent or gives the prize away; only the replaced one
+ * animates again.
  */
 export function BatchRevealModal({
   prize,
@@ -71,6 +74,7 @@ export function BatchRevealModal({
   reducedMotion,
   onConfirm,
   onAbsent,
+  onDonated,
   onCancel,
 }: Props) {
   // Who was dealt on open: anyone else on stage came from a redraw.
@@ -162,6 +166,7 @@ export function BatchRevealModal({
                   }
                   redrawn={redrawn}
                   onAbsent={participant ? () => onAbsent(i) : undefined}
+                  onDonated={participant ? () => onDonated(i) : undefined}
                   confirming={confirming}
                 />
               );

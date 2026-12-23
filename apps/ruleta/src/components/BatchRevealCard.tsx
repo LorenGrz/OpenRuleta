@@ -50,7 +50,12 @@ export type BatchRevealCardProps = {
   redrawn?: boolean;
   /** "Redraw" for this place (the winner is absent); no button without it. */
   onAbsent?: () => void;
-  /** Disables the absent button (a confirm is in flight). */
+  /**
+   * "Donated" for this place (the winner gives the prize away and stays in
+   * the pool for the next one); no button without it.
+   */
+  onDonated?: () => void;
+  /** Disables both buttons (a confirm is in flight). */
   confirming?: boolean;
 };
 
@@ -68,6 +73,7 @@ export function BatchRevealCard({
   enterDelayMs,
   redrawn = false,
   onAbsent,
+  onDonated,
   confirming = false,
 }: BatchRevealCardProps) {
   const cardRef = useRef<HTMLLIElement>(null);
@@ -124,20 +130,35 @@ export function BatchRevealCard({
       <div className="flex flex-1 flex-col gap-1 px-5 pb-4 pt-4">
         <div className="flex items-start justify-between gap-3">
           {placeNumber}
-          {onAbsent && (
-            <button
-              ref={absentRef}
-              type="button"
-              onClick={onAbsent}
-              disabled={confirming}
-              aria-label={fill(m.absentRedrawAriaLabel, {
-                name: participant.name,
-              })}
-              className={`-mr-1 -mt-1 ${buttonClass("secondary", "sm")}`}
-            >
-              {m.absentRedraw}
-            </button>
-          )}
+          <div className="-mr-1 -mt-1 flex flex-wrap justify-end gap-1.5">
+            {onDonated && (
+              <button
+                type="button"
+                onClick={onDonated}
+                disabled={confirming}
+                aria-label={fill(m.donatedRedrawAriaLabel, {
+                  name: participant.name,
+                })}
+                className={buttonClass("ghost", "sm")}
+              >
+                {m.donatedRedraw}
+              </button>
+            )}
+            {onAbsent && (
+              <button
+                ref={absentRef}
+                type="button"
+                onClick={onAbsent}
+                disabled={confirming}
+                aria-label={fill(m.absentRedrawAriaLabel, {
+                  name: participant.name,
+                })}
+                className={buttonClass("secondary", "sm")}
+              >
+                {m.absentRedraw}
+              </button>
+            )}
+          </div>
         </div>
         <p className="text-2xl font-bold leading-tight text-white [overflow-wrap:anywhere] lg:text-3xl">
           {participant.name}

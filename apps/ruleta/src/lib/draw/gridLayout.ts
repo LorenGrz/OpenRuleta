@@ -217,3 +217,23 @@ export function gridSweepSchedule(
   }
   return hops;
 }
+
+/**
+ * {@link gridSweepSchedule} over some cards only (`cards`: pool indices in
+ * reading order, e.g. the ones nobody won yet this draw), ending on
+ * `winnerIndex` (a pool index among them). Hops carry pool indices.
+ */
+export function gridSweepOver(
+  cards: readonly number[],
+  winnerIndex: number,
+  durationMs: number,
+): GridHop[] {
+  const local = cards.indexOf(winnerIndex);
+  if (local < 0) {
+    throw new RangeError(`winnerIndex ${winnerIndex} is not among the cards`);
+  }
+  return gridSweepSchedule(cards.length, local, durationMs).map((hop) => ({
+    index: cards[hop.index],
+    atMs: hop.atMs,
+  }));
+}

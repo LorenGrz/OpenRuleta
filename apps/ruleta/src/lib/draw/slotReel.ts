@@ -33,6 +33,25 @@ export function planSlotReel(
   return { startIndex, steps: s, count };
 }
 
+/**
+ * Next spin of a reel already resting on `fromIndex`: it starts there (no
+ * jump) and scrolls at least `minSteps` names, stopping on `winnerIndex`.
+ */
+export function planSlotReelFrom(
+  count: number,
+  fromIndex: number,
+  winnerIndex: number,
+  minSteps: number,
+): SlotReelPlan {
+  planSlotReel(count, winnerIndex, 0);
+  if (!Number.isInteger(fromIndex) || fromIndex < 0 || fromIndex >= count) {
+    throw new RangeError(`fromIndex ${fromIndex} out of range [0, ${count})`);
+  }
+  const min = Math.max(0, Math.floor(minSteps));
+  const extra = (((winnerIndex - fromIndex - min) % count) + count) % count;
+  return { startIndex: fromIndex, steps: min + extra, count };
+}
+
 /** Continuous reel position (in names) at normalised time t. */
 export function slotPositionAt(
   plan: SlotReelPlan,

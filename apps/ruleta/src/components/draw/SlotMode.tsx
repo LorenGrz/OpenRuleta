@@ -10,9 +10,11 @@ import {
 
 import { siteConfig } from "@openruleta/config";
 
+import { drawStepsTotalMs, planDrawSteps } from "@/lib/draw/drawSequence";
 import {
   fitFontSize,
   planSlotReel,
+  planSlotReelFrom,
   slotIndexAt,
   slotPositionAt,
   type SlotReelPlan,
@@ -25,6 +27,8 @@ const { wheelDurationMs, drawModes } = siteConfig.ruleta;
 const STEPS = 48;
 const REDUCED_STEPS = 3;
 const REDUCED_DURATION_MS = 600;
+/** Names a follow-up (short) spin scrolls at least. */
+const FOLLOW_UP_STEPS = 14;
 /** Pause on the winner before the modal opens. */
 const HOLD_MS = 450;
 /** Names visible on each side of the selected one. */
@@ -58,9 +62,11 @@ function measureWidthAt1px(text: string, font: string): number {
 
 export function SlotMode({
   pool,
-  winnerIndex,
+  winnerIndices,
   runId,
+  onWinner,
   onSettled,
+  stopped,
   sound,
   reducedMotion,
 }: DrawModeProps) {
@@ -116,44 +122,69 @@ export function SlotMode({
   const widthAt1pxFor = (name: string): number =>
     font ? measureWidthAt1px(name, font) : name.length * FALLBACK_WIDTH_RATIO;
 
-  useDrawRun(runId, winnerIndex !== null, () => {
-    if (winnerIndex === null || n === 0) return;
+  useDrawRun(runId, winnerIndices !== null, stopped, () => {
+    if (winnerIndices === null || winnerIndices.length === 0 || n === 0) {
+      return;
+    }
     const id = runId;
-    const durationMs = reducedMotion ? REDUCED_DURATION_MS : wheelDurationMs;
-    const plan = planSlotReel(
-      n,
-      winnerIndex,
-      reducedMotion ? REDUCED_STEPS : STEPS,
+    const winners = winnerIndices;
+    const steps = planDrawSteps(
+      winners.length,
+      reducedMotion ? REDUCED_DURATION_MS : wheelDurationMs,
+      HOLD_MS,
+      reducedMotion ? { maxMs: REDUCED_DURATION_MS + HOLD_MS } : {},
     );
     let frame = 0;
     let hold = 0;
-    let lastStep = -1;
-    let startedAt: number | null = null;
 
-    const step = (now: number) => {
-      startedAt ??= now;
-      const t = Math.min(1, (now - startedAt) / durationMs);
-      const position = slotPositionAt(plan, t);
-      const whole = Math.floor(position);
-      if (whole !== lastStep) {
-        if (lastStep !== -1) sound.tick();
-        lastStep = whole;
-      }
-      setReel({ plan, position, done: t >= 1 });
-      if (t < 1) {
-        frame = requestAnimationFrame(step);
-        return;
-      }
-      sound.land();
-      hold = window.setTimeout(() => settleOnce(id, onSettled), HOLD_MS);
+    // One reel spin per winner: the first one long, the follow-ups short and
+    // starting where the reel rests (no jump). The reel stays lit on each
+    // winner for its hold.
+    const startStep = (k: number) => {
+      const plan =
+        k === 0
+          ? planSlotReel(n, winners[0], reducedMotion ? REDUCED_STEPS : STEPS)
+          : planSlotReelFrom(
+              n,
+              winners[k - 1],
+              winners[k],
+              reducedMotion ? REDUCED_STEPS : FOLLOW_UP_STEPS,
+            );
+      const durationMs = steps[k].spinMs;
+      let lastStep = -1;
+      let startedAt: number | null = null;
+
+      const step = (now: number) => {
+        startedAt ??= now;
+        const t = Math.min(1, (now - startedAt) / durationMs);
+        const position = slotPositionAt(plan, t);
+        const whole = Math.floor(position);
+        if (whole !== lastStep) {
+          if (lastStep !== -1) sound.tick();
+          lastStep = whole;
+        }
+        setReel({ plan, position, done: t >= 1 });
+        if (t < 1) {
+          frame = requestAnimationFrame(step);
+          return;
+        }
+        sound.land();
+        onWinner(k);
+        hold = window.setTimeout(() => {
+          if (k === winners.length - 1) settleOnce(id, onSettled);
+          else startStep(k + 1);
+        }, steps[k].holdMs);
+      };
+      frame = requestAnimationFrame(step);
     };
-    frame = requestAnimationFrame(step);
+    startStep(0);
+
     // Backstop (I3): settles the run even if the rAF loop above never
     // reaches its own completion handler, so a stuck mode cannot leave the
     // UI parked on "spinning" forever.
     const fallback = window.setTimeout(
       () => settleOnce(id, onSettled),
-      durationMs + HOLD_MS + SETTLE_GRACE_MS,
+      drawStepsTotalMs(steps) + SETTLE_GRACE_MS,
     );
     return () => {
       cancelAnimationFrame(frame);
@@ -169,7 +200,7 @@ export function SlotMode({
   const position = plan && reel ? reel.position : 0;
   const centre = Math.floor(position);
   const frac = reducedMotion ? 0 : position - centre;
-  const settledOnWinner = winnerIndex !== null && (reel?.done ?? false);
+  const settledOnWinner = winnerIndices !== null && (reel?.done ?? false);
 
   const nameAt = (offset: number) => {
     const idx = plan

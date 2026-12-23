@@ -12,6 +12,7 @@ import {
   GRID_NUMBER_INSET_EM,
   gridLastGapMs,
   gridNumberGutterEm,
+  gridSweepOver,
   gridSweepSchedule,
 } from "./gridLayout.ts";
 import { planSlotReel, slotIndexAt, slotPositionAt } from "./slotReel.ts";
@@ -158,4 +159,14 @@ test("slot reel stops on the winner", () => {
 
 test("planSlotReel rejects an empty pool", () => {
   assert.throws(() => planSlotReel(0, 0, 10), RangeError);
+});
+
+// One sweep per winner: only the cards nobody won yet this draw light up.
+test("gridSweepOver sweeps the given cards only and lands on the winner", () => {
+  const cards = [0, 2, 3, 5, 8];
+  const hops = gridSweepOver(cards, 5, 1100);
+  assert.equal(hops.at(-1)?.index, 5);
+  assert.equal(hops.at(-1)?.atMs, 1100);
+  assert.ok(hops.every((h) => cards.includes(h.index)));
+  assert.throws(() => gridSweepOver(cards, 4, 1100), RangeError);
 });

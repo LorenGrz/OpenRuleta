@@ -298,6 +298,14 @@ export type BatchDrawConfig = {
      * whole name, which the selector may cut. Placeholder: {name}.
      */
     chosenPrize: string;
+    /**
+     * Heading of the winners rail beside the wheel, slot and grid while a
+     * multi-winner draw shows its winners one by one. Placeholders: {n}
+     * (shown so far), {total}.
+     */
+    railHeading: string;
+    /** Spin button while a multi-winner draw animates: jump to the result. */
+    skip: string;
     /** Reveal heading. Placeholders: {prize}, {n}. */
     revealHeading: string;
     /** Reveal heading when only one winner was drawn. Placeholder: {prize}. */
@@ -856,6 +864,8 @@ export const siteConfig = defineSiteConfig({
         countLabel: "Winners",
         countLeftLabel: "Winners · {left} left",
         chosenPrize: "Drawing: {name}",
+        railHeading: "Winners {n}/{total}",
+        skip: "Skip",
         revealHeading: "{prize}: {n} winners",
         revealHeadingOne: "{prize}: 1 winner",
         cardAriaLabel: "Winner {n} of {total}",

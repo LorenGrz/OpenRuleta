@@ -4,12 +4,13 @@ import { useRef, useState, type CSSProperties } from "react";
 
 import { siteConfig } from "@openruleta/config";
 
+import { drawStepsTotalMs, planDrawSteps } from "@/lib/draw/drawSequence";
 import {
   fitGrid,
   GRID_NUMBER_FONT_EM,
   GRID_NUMBER_INSET_EM,
   gridNumberGutterEm,
-  gridSweepSchedule,
+  gridSweepOver,
   type GridHop,
 } from "@/lib/draw/gridLayout";
 
@@ -29,13 +30,17 @@ type Highlight = {
   hops: GridHop[];
   step: number;
   done: boolean;
+  /** Cards already won by the earlier sweeps of this run. */
+  won: readonly number[];
 };
 
 export function GridMode({
   pool,
-  winnerIndex,
+  winnerIndices,
   runId,
+  onWinner,
   onSettled,
+  stopped,
   sound,
   reducedMotion,
 }: DrawModeProps) {
@@ -45,49 +50,71 @@ export function GridMode({
   const settleOnce = useSettleOnce();
   const n = pool.length;
 
-  useDrawRun(runId, winnerIndex !== null, () => {
-    if (winnerIndex === null || n === 0) return;
+  useDrawRun(runId, winnerIndices !== null, stopped, () => {
+    if (winnerIndices === null || winnerIndices.length === 0 || n === 0) {
+      return;
+    }
     const id = runId;
-    const durationMs = reducedMotion ? REDUCED_DURATION_MS : wheelDurationMs;
-    const hops = gridSweepSchedule(n, winnerIndex, durationMs);
+    const winners = winnerIndices;
+    const steps = planDrawSteps(
+      winners.length,
+      reducedMotion ? REDUCED_DURATION_MS : wheelDurationMs,
+      HOLD_MS,
+      reducedMotion ? { maxMs: REDUCED_DURATION_MS + HOLD_MS } : {},
+    );
     let frame = 0;
     let hold = 0;
-    let step = -1;
-    let startedAt: number | null = null;
-    let lastTickAt = -Infinity;
 
-    const tick = (now: number) => {
-      startedAt ??= now;
-      const elapsed = now - startedAt;
-      let current = step;
-      while (current + 1 < hops.length && hops[current + 1].atMs <= elapsed) {
-        current++;
-      }
-      if (current !== step && current >= 0) {
-        step = current;
-        const done = current === hops.length - 1;
-        setHighlight({ runId: id, hops, step: current, done });
-        if (done) {
-          sound.land();
-          hold = window.setTimeout(() => settleOnce(id, onSettled), HOLD_MS);
-          return;
+    // One sweep per winner, over the cards nobody won yet this run; the
+    // cards already won stay lit.
+    const startSweep = (k: number) => {
+      const won = winners.slice(0, k);
+      const taken = new Set(won);
+      const cards = [...Array(n).keys()].filter((i) => !taken.has(i));
+      const hops = gridSweepOver(cards, winners[k], steps[k].spinMs);
+      let step = -1;
+      let startedAt: number | null = null;
+      let lastTickAt = -Infinity;
+
+      const tick = (now: number) => {
+        startedAt ??= now;
+        const elapsed = now - startedAt;
+        let current = step;
+        while (current + 1 < hops.length && hops[current + 1].atMs <= elapsed) {
+          current++;
         }
-        // Throttled (I-grid): at the sweep's fastest, several hops land per
-        // animation frame; without this the tick would saturate into noise.
-        if (now - lastTickAt >= TICK_MIN_GAP_MS) {
-          sound.tick();
-          lastTickAt = now;
+        if (current !== step && current >= 0) {
+          step = current;
+          const done = current === hops.length - 1;
+          setHighlight({ runId: id, hops, step: current, done, won });
+          if (done) {
+            sound.land();
+            onWinner(k);
+            hold = window.setTimeout(() => {
+              if (k === winners.length - 1) settleOnce(id, onSettled);
+              else startSweep(k + 1);
+            }, steps[k].holdMs);
+            return;
+          }
+          // Throttled (I-grid): at the sweep's fastest, several hops land per
+          // animation frame; without this the tick would saturate into noise.
+          if (now - lastTickAt >= TICK_MIN_GAP_MS) {
+            sound.tick();
+            lastTickAt = now;
+          }
         }
-      }
+        frame = requestAnimationFrame(tick);
+      };
       frame = requestAnimationFrame(tick);
     };
-    frame = requestAnimationFrame(tick);
+    startSweep(0);
+
     // Backstop (I3): settles the run even if the rAF loop above never
     // reaches its own completion handler, so a stuck mode cannot leave the
     // UI parked on "spinning" forever.
     const fallback = window.setTimeout(
       () => settleOnce(id, onSettled),
-      durationMs + HOLD_MS + SETTLE_GRACE_MS,
+      drawStepsTotalMs(steps) + SETTLE_GRACE_MS,
     );
     return () => {
       cancelAnimationFrame(frame);
@@ -107,12 +134,13 @@ export function GridMode({
     fit.lines === 1 ? "min-w-0 truncate" : "line-clamp-2 min-w-0 break-words";
   // A highlight only means something for the run (and pool) it belongs to.
   const active =
-    highlight && highlight.runId === runId && winnerIndex !== null
+    highlight && highlight.runId === runId && winnerIndices !== null
       ? highlight
       : null;
   const currentIndex = active
     ? (active.hops[active.step]?.index ?? null)
     : null;
+  const wonBefore = new Set(active?.won ?? []);
 
   const winStyle: CSSProperties = {
     backgroundColor: drawModes.winColor,
@@ -133,7 +161,8 @@ export function GridMode({
         >
           {pool.map((p, i) => {
             const isCurrent = currentIndex === i;
-            const won = isCurrent && (active?.done ?? false);
+            const won =
+              wonBefore.has(i) || (isCurrent && (active?.done ?? false));
             const dimmed = (active?.done ?? false) && !won;
 
             let tone = "bg-white/5 text-white/80";

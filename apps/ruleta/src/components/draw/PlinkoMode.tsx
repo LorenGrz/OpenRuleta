@@ -51,7 +51,14 @@ type Run = {
   starts: number[];
   fallMs: number;
   bounce: number;
-  winnerIndex: number;
+  /** Pool indices of the winners, in draw order (the order they drop). */
+  winners: readonly number[];
+  /** Position in `winners` of each pool index, -1 for a loser. */
+  winnerOrder: Int32Array;
+  /** Winners already in the prize bin. */
+  winnersLanded: number;
+  /** The winner that landed last: drawn big; earlier ones shrink to dots. */
+  lastLandedWinner: number;
   initials: string[];
   startedAt: number | null;
   /** Last hop index per ball, to fire `peg()` once per hit. */
@@ -59,10 +66,10 @@ type Run = {
   /** Landing order inside its bin, -1 while falling. */
   stackSlot: Int32Array;
   binFill: number[];
-  winnerLanded: boolean;
 };
 
 type TickerItem = { key: number; name: string; prize: boolean };
+type Ticker = { runId: number; winners: TickerItem[]; losers: TickerItem[] };
 type Finale = { runId: number; name: string; initials: string };
 
 function initialsOf(name: string): string {
@@ -169,14 +176,16 @@ function drawFrame(
         run.stackSlot[i] = run.binFill[path.bin]++;
         landedNow.push(i);
       }
-      if (i === run.winnerIndex) continue; // drawn last, on top
-      // Landed losers settle as small dots stacked in their bin.
+      if (i === run.lastLandedWinner) continue; // drawn last, on top
+      // Landed balls settle as small dots stacked in their bin; the winners
+      // of a multi-winner run in the prize colour.
       const slot = run.stackSlot[i];
       const col = slot % perRow;
       const row = Math.floor(slot / perRow);
       const x = binX(g, path.bin) + (col - (perRow - 1) / 2) * dot * 2;
       const y = Math.max(g.binTop + dot, binBottom - dot - row * dot * 1.8);
-      drawBall(ctx, x, y, dot, fill, null, font);
+      const won = run.winnerOrder[i] >= 0;
+      drawBall(ctx, x, y, dot, won ? colors.win : fill, null, font);
       continue;
     }
 
@@ -185,13 +194,28 @@ function drawFrame(
       run.lastRow[i] = pos.row;
       onPeg((pos.x - g.centerX) / (g.rows * g.spacing) + 0.5);
     }
-    if (i !== run.winnerIndex) {
+    if (run.winnerOrder[i] < 0) {
       drawBall(ctx, pos.x, pos.y, g.ballRadius, fill, run.initials[i], font);
     }
   }
 
-  // The winner is painted last so no other ball hides it.
-  const w = run.winnerIndex;
+  // Falling winners and the last one to land are painted last, so no other
+  // ball hides them.
+  for (const w of run.winners) {
+    const landedEarlier = run.stackSlot[w] >= 0 && w !== run.lastLandedWinner;
+    if (!landedEarlier) paintWinner(ctx, g, run, w, elapsed, font);
+  }
+  return landedNow;
+}
+
+function paintWinner(
+  ctx: CanvasRenderingContext2D,
+  g: PlinkoGeometry,
+  run: Run,
+  w: number,
+  elapsed: number,
+  font: string,
+): void {
   const tw = elapsed - run.starts[w];
   if (tw >= 0) {
     const pos = ballPositionAt(
@@ -210,7 +234,6 @@ function drawFrame(
     }
     drawBall(ctx, pos.x, pos.y, g.ballRadius, fill, run.initials[w], font);
   }
-  return landedNow;
 }
 
 type Painter = { ctx: CanvasRenderingContext2D; font: string };
@@ -239,9 +262,11 @@ function paintCanvas(
 
 export function PlinkoMode({
   pool,
-  winnerIndex,
+  winnerIndices,
   runId,
+  onWinner,
   onSettled,
+  stopped,
   sound,
   reducedMotion,
 }: DrawModeProps) {
@@ -250,16 +275,17 @@ export function PlinkoMode({
   const { width, height } = useElementSize(boxRef);
   const runRef = useRef<Run | null>(null);
   const settleOnce = useSettleOnce();
-  const [ticker, setTicker] = useState<{ runId: number; items: TickerItem[] }>({
+  const [ticker, setTicker] = useState<Ticker>({
     runId: 0,
-    items: [],
+    winners: [],
+    losers: [],
   });
   const [finale, setFinale] = useState<Finale | null>(null);
   const n = pool.length;
 
   // Repaint on resize and when a finished run is cleared (winner confirmed).
   useEffect(() => {
-    if (winnerIndex === null) runRef.current = null;
+    if (winnerIndices === null) runRef.current = null;
     if (width > 0 && height > 0) {
       paintCanvas(
         canvasRef.current,
@@ -267,12 +293,15 @@ export function PlinkoMode({
         runRef.current,
       );
     }
-  }, [width, height, winnerIndex]);
+  }, [width, height, winnerIndices]);
 
-  useDrawRun(runId, winnerIndex !== null, () => {
+  useDrawRun(runId, winnerIndices !== null, stopped, () => {
     const id = runId;
     const box = boxRef.current;
-    if (winnerIndex === null || n === 0) return;
+    if (winnerIndices === null || winnerIndices.length === 0 || n === 0) {
+      return;
+    }
+    const winners = winnerIndices;
     if (!box) {
       // No box to measure yet: nothing will animate, so settle right away
       // instead of leaving the UI parked on "spinning" (I3).
@@ -285,10 +314,10 @@ export function PlinkoMode({
     const names = pool.map((p) => p.name);
     const run: Run = {
       id,
-      plan: generatePlinkoPaths({ count: n, winnerIndex, rows: ROWS, seed }),
+      plan: generatePlinkoPaths({ count: n, winners, rows: ROWS, seed }),
       starts: plinkoDropTimes({
         count: n,
-        winnerIndex,
+        winners,
         totalMs: timing.totalMs,
         fallMs,
         maxBatches: MAX_BATCHES,
@@ -296,13 +325,15 @@ export function PlinkoMode({
       }),
       fallMs,
       bounce: reducedMotion ? 0 : 1,
-      winnerIndex,
+      winners,
+      winnerOrder: Int32Array.from({ length: n }, (_, i) => winners.indexOf(i)),
+      winnersLanded: 0,
+      lastLandedWinner: -1,
       initials: names.map(initialsOf),
       startedAt: null,
       lastRow: new Int16Array(n).fill(-1),
       stackSlot: new Int32Array(n).fill(-1),
       binFill: new Array<number>(ROWS + 1).fill(0),
-      winnerLanded: false,
     };
     runRef.current = run;
 
@@ -334,33 +365,49 @@ export function PlinkoMode({
         (p) => sound.peg(p),
         painter.font,
       );
+      const landedWinners: TickerItem[] = [];
       for (const i of landed) {
-        pending.push({
-          key: i,
-          name: names[i],
-          prize: run.plan.paths[i].bin === run.plan.prizeBin,
-        });
+        const k = run.winnerOrder[i];
+        if (k >= 0) {
+          // A winner: pinned at the top of the ticker, in landing order.
+          run.winnersLanded++;
+          run.lastLandedWinner = i;
+          landedWinners.push({ key: i, name: names[i], prize: true });
+          sound.land();
+          onWinner(k);
+        } else {
+          pending.push({ key: i, name: names[i], prize: false });
+        }
       }
-      if (pending.length && now - lastFlush > TICKER_FLUSH_MS) {
+      if (
+        landedWinners.length ||
+        (pending.length && now - lastFlush > TICKER_FLUSH_MS)
+      ) {
         const batch = pending;
         pending = [];
         lastFlush = now;
-        setTicker((prev) => ({
-          runId: id,
-          items: [
-            ...batch.reverse(),
-            ...(prev.runId === id ? prev.items : []),
-          ].slice(0, TICKER_SIZE),
-        }));
-      }
-      if (!run.winnerLanded && run.stackSlot[winnerIndex] >= 0) {
-        run.winnerLanded = true;
-        sound.land();
-        setFinale({
-          runId: id,
-          name: names[winnerIndex],
-          initials: run.initials[winnerIndex],
+        setTicker((prev) => {
+          const same = prev.runId === id;
+          return {
+            runId: id,
+            winners: [...(same ? prev.winners : []), ...landedWinners],
+            losers: [...batch.reverse(), ...(same ? prev.losers : [])].slice(
+              0,
+              TICKER_SIZE,
+            ),
+          };
         });
+      }
+      if (landedWinners.length && run.winnersLanded === winners.length) {
+        // The last winner is down. A single winner gets the big reveal; a
+        // batch is already listed, and its reveal opens next.
+        if (winners.length === 1) {
+          setFinale({
+            runId: id,
+            name: names[winners[0]],
+            initials: run.initials[winners[0]],
+          });
+        }
         finaleTimer = window.setTimeout(() => {
           sound.win();
           finaleTimer = window.setTimeout(() => {
@@ -387,9 +434,10 @@ export function PlinkoMode({
     };
   });
 
-  const showFinale = finale && finale.runId === runId && winnerIndex !== null;
-  const tickerItems =
-    ticker.runId === runId && winnerIndex !== null ? ticker.items : [];
+  const showFinale = finale && finale.runId === runId && winnerIndices !== null;
+  const showTicker = ticker.runId === runId && winnerIndices !== null;
+  const tickerWinners = showTicker ? ticker.winners : [];
+  const tickerLosers = showTicker ? ticker.losers : [];
 
   return (
     <div className="flex h-full w-full min-h-0 gap-4">
@@ -436,26 +484,41 @@ export function PlinkoMode({
         <h3 className="text-sm font-semibold text-white/60">
           {text.tickerHeading}
         </h3>
+        {tickerWinners.length > 0 && (
+          <ol
+            className="flex min-h-0 flex-none flex-col gap-1.5 overflow-y-auto max-h-[60%]"
+            aria-live="off"
+          >
+            {tickerWinners.map((item) => (
+              <TickerRow key={item.key} item={item} />
+            ))}
+          </ol>
+        )}
         <ol className="flex flex-col gap-1.5" aria-live="off">
-          {tickerItems.map((item) => (
-            <li
-              key={item.key}
-              title={item.name}
-              className="flex items-center justify-between gap-2 rounded-md bg-white/[0.06] px-3 py-2 text-base text-white/85"
-              style={
-                item.prize
-                  ? { backgroundColor: colors.win, color: colors.winInk }
-                  : undefined
-              }
-            >
-              <span className="truncate font-medium">{item.name}</span>
-              <span className="flex-none text-sm opacity-70">
-                {item.prize ? text.prizeLabel : text.outLabel}
-              </span>
-            </li>
+          {tickerLosers.map((item) => (
+            <TickerRow key={item.key} item={item} />
           ))}
         </ol>
       </aside>
     </div>
+  );
+}
+
+function TickerRow({ item }: { item: TickerItem }) {
+  return (
+    <li
+      title={item.name}
+      className="flex items-center justify-between gap-2 rounded-md bg-white/[0.06] px-3 py-2 text-base text-white/85"
+      style={
+        item.prize
+          ? { backgroundColor: colors.win, color: colors.winInk }
+          : undefined
+      }
+    >
+      <span className="truncate font-medium">{item.name}</span>
+      <span className="flex-none text-sm opacity-70">
+        {item.prize ? text.prizeLabel : text.outLabel}
+      </span>
+    </li>
   );
 }

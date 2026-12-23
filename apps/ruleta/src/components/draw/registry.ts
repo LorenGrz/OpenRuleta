@@ -14,6 +14,11 @@ export type DrawModeDefinition = {
   label: string;
   Component: ComponentType<DrawModeProps>;
   Icon: ComponentType<{ className?: string }>;
+  /**
+   * The mode lists the winners of a multi-winner draw itself (plinko's
+   * ticker); the others get the stage's winners rail.
+   */
+  listsWinners?: boolean;
 };
 
 const labels = siteConfig.ruleta.drawModes.labels;
@@ -28,6 +33,7 @@ export const DRAW_MODES: readonly DrawModeDefinition[] = [
     label: labels.plinko,
     Component: PlinkoMode,
     Icon: PlinkoIcon,
+    listsWinners: true,
   },
 ];
 

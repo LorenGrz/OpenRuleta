@@ -34,6 +34,7 @@ import { QrOverlay } from "@/components/QrOverlay";
 import { SponsorCarousel } from "@/components/SponsorCarousel";
 import { WinnerModal } from "@/components/WinnerModal";
 import { WinnersModal } from "@/components/WinnersModal";
+import { WinnersRail } from "@/components/draw/WinnersRail";
 import { usePrizeCatalog } from "@/components/usePrizeCatalog";
 import {
   FREE_DRAW,
@@ -156,15 +157,20 @@ export function RuletaClient({ skipIds, setSkipIds }: Props) {
   // winner modal.
   const spinningRef = useRef(false);
 
-  // Draw modes only animate towards the winner spin() already picked.
+  // Draw modes only animate towards the winners spin() already picked.
   const [drawMode, setDrawMode] = useDrawMode();
   const [draw, setDraw] = useState<{
     runId: number;
     pool: Participant[];
-    winnerIndex: number;
+    // Pool indices of the winners, in reveal order (a batch's slot order).
+    winnerIndices: number[];
     // Mode locked in at spin() time (I2): a mode switch from another tab
     // must not remount the running scene mid-draw.
     mode: DrawModeId;
+    // Winners the animation has shown so far (the winners rail lists them).
+    revealed: number;
+    // The operator skipped the rest of the animation.
+    skipped: boolean;
   } | null>(null);
   const sound = useSoundEngine(soundOn);
   const reducedMotion = useReducedMotion();
@@ -276,35 +282,60 @@ export function RuletaClient({ skipIds, setSkipIds }: Props) {
   // (I2): a mode switch from another tab must not remount the running
   // scene, which would replay its animation and call onSettled() again.
   const renderedDrawMode = drawInFlight ? draw.mode : drawMode;
-  const ActiveDrawMode = getDrawMode(renderedDrawMode).Component;
+  const renderedDrawModeDef = getDrawMode(renderedDrawMode);
+  const ActiveDrawMode = renderedDrawModeDef.Component;
+  // Several winners: one animation step each, listed as they come out (in
+  // the stage's rail, or by the mode itself), and the rest can be skipped.
+  const multiWinner = drawInFlight && draw.winnerIndices.length > 1;
+  const showWinnersRail = multiWinner && !renderedDrawModeDef.listsWinners;
+  const canSkip = spinning && multiWinner && !draw.skipped;
 
   function spin() {
     if (!canSpin) return;
     const pool = activePool;
-    let idx: number;
+    let winnerIndices: number[];
     const { prize, count } = batchSetup;
     if (prize && count !== null) {
-      // The animation lands on the batch's first winner.
+      // The animation shows every winner of the batch, in slot order.
       const slots = pickWinners(pool, count, []);
       if (slots.length === 0) return;
-      idx = pool.indexOf(slots[0]);
+      winnerIndices = slots.map((s) => pool.indexOf(s));
       pendingBatchRef.current = { prize, slots };
     } else {
-      idx = Math.floor(Math.random() * pool.length);
+      winnerIndices = [Math.floor(Math.random() * pool.length)];
       pendingBatchRef.current = null;
     }
     poolRef.current = pool;
-    pendingIndexRef.current = idx;
+    pendingIndexRef.current = winnerIndices[0];
 
     sound.unlock();
     spinningRef.current = true;
     setDraw((prev) => ({
       runId: (prev?.runId ?? 0) + 1,
       pool,
-      winnerIndex: idx,
+      winnerIndices,
       mode: drawMode,
+      revealed: 0,
+      skipped: false,
     }));
     setSpinning(true);
+  }
+
+  // A draw mode showed winner k of the run in flight.
+  function handleWinner(k: number) {
+    if (!spinningRef.current) return;
+    setDraw((d) =>
+      d && !d.skipped ? { ...d, revealed: Math.max(d.revealed, k + 1) } : d,
+    );
+  }
+
+  // "Skip": stop the animation where it is and open the result now.
+  function skipDraw() {
+    if (!canSkip) return;
+    setDraw((d) =>
+      d ? { ...d, skipped: true, revealed: d.winnerIndices.length } : d,
+    );
+    handleSettled();
   }
 
   // Enter spins (projector-friendly), unless the operator is typing, a
@@ -651,23 +682,38 @@ export function RuletaClient({ skipIds, setSkipIds }: Props) {
             <EditableTitle />
 
             {/* The wheel caps at 820px (and shrinks on short screens via
-                its size container); the other modes fill the stage. */}
-            <div
-              className={`flex min-h-0 w-full flex-1 items-center justify-center ${
-                renderedDrawMode === "wheel"
-                  ? "max-h-[820px] [container-type:size]"
-                  : ""
-              }`}
-            >
-              <ActiveDrawMode
-                key={renderedDrawMode}
-                pool={drawInFlight ? draw.pool : activePool}
-                winnerIndex={drawInFlight ? draw.winnerIndex : null}
-                runId={draw?.runId ?? 0}
-                onSettled={handleSettled}
-                sound={sound}
-                reducedMotion={reducedMotion}
-              />
+                its size container); the other modes fill the stage. A
+                multi-winner draw adds the winners rail on the right from
+                the Spin click (before any winner), so the draw mode is
+                resized once, before it animates, never mid-draw. */}
+            <div className="flex min-h-0 w-full flex-1 items-center gap-4">
+              <div
+                className={`flex h-full min-h-0 min-w-0 flex-1 items-center justify-center ${
+                  renderedDrawMode === "wheel"
+                    ? "max-h-[820px] [container-type:size]"
+                    : ""
+                }`}
+              >
+                <ActiveDrawMode
+                  key={renderedDrawMode}
+                  pool={drawInFlight ? draw.pool : activePool}
+                  winnerIndices={drawInFlight ? draw.winnerIndices : null}
+                  runId={draw?.runId ?? 0}
+                  onWinner={handleWinner}
+                  onSettled={handleSettled}
+                  stopped={drawInFlight ? draw.skipped : false}
+                  sound={sound}
+                  reducedMotion={reducedMotion}
+                />
+              </div>
+              {showWinnersRail && (
+                <WinnersRail
+                  names={draw.winnerIndices
+                    .slice(0, draw.revealed)
+                    .map((i) => draw.pool[i]?.name ?? "")}
+                  total={draw.winnerIndices.length}
+                />
+              )}
             </div>
 
             {/* One control bar across the stage, in the order the operator
@@ -742,11 +788,11 @@ export function RuletaClient({ skipIds, setSkipIds }: Props) {
                   )}
 
                   <button
-                    onClick={spin}
-                    disabled={!canSpin}
+                    onClick={canSkip ? skipDraw : spin}
+                    disabled={!canSkip && !canSpin}
                     className="flex-none whitespace-nowrap rounded-pill bg-primary px-16 py-5 text-base font-semibold uppercase tracking-wider text-white shadow-lg transition hover:scale-105 hover:bg-primary-hover active:scale-95 disabled:cursor-not-allowed disabled:opacity-40 disabled:hover:scale-100 @min-[51rem]:col-start-2"
                   >
-                    {spinning ? m.spinning : m.spin}
+                    {canSkip ? bm.skip : spinning ? m.spinning : m.spin}
                   </button>
 
                   {/* Rendered even while empty from 51rem: min-h-20 covers

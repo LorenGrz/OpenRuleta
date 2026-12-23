@@ -52,8 +52,12 @@ See AGENTS.md for detected commands.
 - Batch draw (catalog not empty): the draw bar picks a prize and N
   (`useBatchSetup`, default min(units left, pool); a "no prize from the list"
   option keeps the one-winner flow, untouched with an empty catalog). Spin
-  draws with `lib/pickWinners.ts` (pure), the mode animates once to the first
-  winner, then `BatchRevealModal` (one `BatchRevealCard` per slot) confirms all
+  draws with `lib/pickWinners.ts` (pure), the mode animates every winner in
+  slot order (ADR 0005: one wheel spin / reel scroll / grid sweep each, the
+  first one long and the rest short via `planDrawSteps` in
+  `lib/draw/drawSequence.ts`; plinko drops them all in one run and pins them
+  in its ticker; the others list them in `WinnersRail`; Spin turns into
+  "Skip"), then `BatchRevealModal` (one `BatchRevealCard` per slot) confirms all
   with `assignPrizeBatch`. Batch state (`Batch = { prize, slots }`, slots in
   draw order, `null` = empty place) lives in `useBatchDraw`, over the pure
   reducer and guards of `lib/batchDrawState.ts` (double-confirm guard, a failed
@@ -112,7 +116,9 @@ See AGENTS.md for detected commands.
   Spin: md and stacked when they don't fit up to 82rem, lg in one row from
   82rem (`ROUND_ACTION_SIZE`); that column keeps its height (`min-h-20`)
   before they appear, so the bar never grows; narrower bars wrap (lg).
-- Draw modes receive `DrawEntry[]` (`{ id, name }`); `Wheel` takes optional
+- Draw modes receive `DrawEntry[]` (`{ id, name }`) and `winnerIndices`
+  (reveal order), call `onWinner(k)` per winner and `onSettled` once, and
+  stop when `stopped` (Skip); `Wheel` takes optional
   `fills`, `fullLabels` and `maxWidthClassName`.
 - Wheel labels (`lib/wheelLabel.ts`) are radial and end at the rim; one that
   would read upside down (screen angle past 180°, `rotation` included) turns

@@ -1,12 +1,12 @@
 # Handoff - OpenRuleta
 
-Last updated: 2026-11-29
+Last updated: 2026-12-22
 
 ## Current state
 
 <!-- One or two sentences: what's built/working right now, and what isn't yet. -->
 
-The branch `feature/multi-prize-draw` (not merged yet) adds a minimal CI workflow (ADR 0003), the raffle prize catalog with quantities (ADR 0004), the batch draw of N winners of one prize, "Redraw" of a single place when its winner is absent and the winners grouped by prize (with `sponsor` in the winners CSV). Ticket 10 adds a visual pass of the wheel (one button family, number steppers without native spinners, the modals on one shell over theme tokens, no pulses, glows or decorative emojis, shorter copy) and a logo picker in the prize form that lists `public/logos/` through the read-only `GET /api/logos`. The full suite (typecheck, lint, tests, build) passed locally on ba217c0 (ui 8, core 93, ruleta 200 tests; both apps build; Node 26 locally, CI runs Node 24). Nothing on the branch has been checked in a browser or against Supabase.
+`master` has the prize catalog, the batch draw of N winners (ADR 0004) and the visual pass. The branch `feature/multi-winner-draw` makes every draw mode show each winner of a batch (ADR 0005): one spin / scroll / sweep per winner, plinko dropping them all in one run, a winners rail, "Skip". It was recorded in headless Chrome against the mock store (wheel, slot, grid, plinko with 6 winners; wheel with 15; Skip; a single winner unchanged). Headless Chrome only runs `requestAnimationFrame` while frames are produced: record with `Page.startScreencast`, single screenshots freeze the rAF modes.
 
 `master` has the full document, the CSV import and the **Prize wheel** mode (PRs #2, #3, #4), plus `pnpm dev` falling back to the mock store when Supabase is unreachable at startup. Typecheck, lint and tests pass there, and it was exercised in a browser against the mock store; the Supabase paths have not been run against a real project (including the `PGRST103`/416 handling of a page past the end of `listParticipants` and the connected branch of `scripts/dev.mjs`).
 

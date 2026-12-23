@@ -116,7 +116,12 @@ export function WheelMode({
       cancelAnimationFrame(frame);
       window.clearTimeout(hold);
       window.clearTimeout(stepFallback);
-      stepEndRef.current = null;
+      if (stepEndRef.current) {
+        // Stopped mid-spin (Skip, unmount): drop the ticks still queued.
+        stepEndRef.current = null;
+        sound.wheel([]);
+      }
+      setSpin(null);
     };
   });
 

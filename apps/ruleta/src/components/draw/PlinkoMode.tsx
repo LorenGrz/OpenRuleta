@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, type Ref } from "react";
 
 import { siteConfig } from "@openruleta/config";
 
@@ -177,15 +177,14 @@ function drawFrame(
         landedNow.push(i);
       }
       if (i === run.lastLandedWinner) continue; // drawn last, on top
-      // Landed balls settle as small dots stacked in their bin; the winners
-      // of a multi-winner run in the prize colour.
+      // Landed balls settle as small dots stacked in their bin (the earlier
+      // winners of a multi-winner run too, on the prize bin's colour).
       const slot = run.stackSlot[i];
       const col = slot % perRow;
       const row = Math.floor(slot / perRow);
       const x = binX(g, path.bin) + (col - (perRow - 1) / 2) * dot * 2;
       const y = Math.max(g.binTop + dot, binBottom - dot - row * dot * 1.8);
-      const won = run.winnerOrder[i] >= 0;
-      drawBall(ctx, x, y, dot, won ? colors.win : fill, null, font);
+      drawBall(ctx, x, y, dot, fill, null, font);
       continue;
     }
 
@@ -281,6 +280,12 @@ export function PlinkoMode({
     losers: [],
   });
   const [finale, setFinale] = useState<Finale | null>(null);
+  // Keeps the newest pinned winner in view once the list overflows.
+  const lastWinnerRef = useRef<HTMLLIElement>(null);
+  const pinnedCount = ticker.winners.length;
+  useEffect(() => {
+    lastWinnerRef.current?.scrollIntoView({ block: "nearest" });
+  }, [pinnedCount]);
   const n = pool.length;
 
   // Repaint on resize and when a finished run is cleared (winner confirmed).
@@ -438,6 +443,9 @@ export function PlinkoMode({
   const showTicker = ticker.runId === runId && winnerIndices !== null;
   const tickerWinners = showTicker ? ticker.winners : [];
   const tickerLosers = showTicker ? ticker.losers : [];
+  // A multi-winner run lists its winners here, so the ticker shows at any
+  // width (a single winner has the finale overlay instead).
+  const multiWinner = winnerIndices !== null && winnerIndices.length > 1;
 
   return (
     <div className="flex h-full w-full min-h-0 gap-4">
@@ -478,7 +486,7 @@ export function PlinkoMode({
         )}
       </div>
       <aside
-        className="hidden w-60 flex-none flex-col gap-2 overflow-hidden xl:flex"
+        className={`${multiWinner ? "flex" : "hidden xl:flex"} w-60 flex-none flex-col gap-2 overflow-hidden`}
         aria-label={text.tickerHeading}
       >
         <h3 className="text-sm font-semibold text-white/60">
@@ -489,8 +497,14 @@ export function PlinkoMode({
             className="flex min-h-0 flex-none flex-col gap-1.5 overflow-y-auto max-h-[60%]"
             aria-live="off"
           >
-            {tickerWinners.map((item) => (
-              <TickerRow key={item.key} item={item} />
+            {tickerWinners.map((item, k) => (
+              <TickerRow
+                key={item.key}
+                item={item}
+                rowRef={
+                  k === tickerWinners.length - 1 ? lastWinnerRef : undefined
+                }
+              />
             ))}
           </ol>
         )}
@@ -504,9 +518,16 @@ export function PlinkoMode({
   );
 }
 
-function TickerRow({ item }: { item: TickerItem }) {
+function TickerRow({
+  item,
+  rowRef,
+}: {
+  item: TickerItem;
+  rowRef?: Ref<HTMLLIElement>;
+}) {
   return (
     <li
+      ref={rowRef}
       title={item.name}
       className="flex items-center justify-between gap-2 rounded-md bg-white/[0.06] px-3 py-2 text-base text-white/85"
       style={

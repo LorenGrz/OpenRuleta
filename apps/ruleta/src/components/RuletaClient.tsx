@@ -72,6 +72,8 @@ import { FOCUS_RING } from "@/components/focusRing";
 import { NumberStepper } from "@/components/NumberStepper";
 
 const POLL_MS = 5000;
+/** Delay after Spin before the same button turns into "Skip". */
+const SKIP_AFTER_MS = 800;
 const m = siteConfig.ruleta.messages;
 const bm = siteConfig.ruleta.batchDraw.messages;
 
@@ -171,6 +173,9 @@ export function RuletaClient({ skipIds, setSkipIds }: Props) {
     revealed: number;
     // The operator skipped the rest of the animation.
     skipped: boolean;
+    // Skip is offered only a moment after Spin, so a double click (or a
+    // repeated Enter) on the same button never skips the whole draw.
+    skippable: boolean;
   } | null>(null);
   const sound = useSoundEngine(soundOn);
   const reducedMotion = useReducedMotion();
@@ -288,7 +293,7 @@ export function RuletaClient({ skipIds, setSkipIds }: Props) {
   // the stage's rail, or by the mode itself), and the rest can be skipped.
   const multiWinner = drawInFlight && draw.winnerIndices.length > 1;
   const showWinnersRail = multiWinner && !renderedDrawModeDef.listsWinners;
-  const canSkip = spinning && multiWinner && !draw.skipped;
+  const canSkip = spinning && multiWinner && draw.skippable && !draw.skipped;
 
   function spin() {
     if (!canSpin) return;
@@ -310,15 +315,22 @@ export function RuletaClient({ skipIds, setSkipIds }: Props) {
 
     sound.unlock();
     spinningRef.current = true;
-    setDraw((prev) => ({
-      runId: (prev?.runId ?? 0) + 1,
+    const runId = (draw?.runId ?? 0) + 1;
+    setDraw({
+      runId,
       pool,
       winnerIndices,
       mode: drawMode,
       revealed: 0,
       skipped: false,
-    }));
+      skippable: false,
+    });
     setSpinning(true);
+    if (winnerIndices.length > 1) {
+      window.setTimeout(() => {
+        setDraw((d) => (d?.runId === runId ? { ...d, skippable: true } : d));
+      }, SKIP_AFTER_MS);
+    }
   }
 
   // A draw mode showed winner k of the run in flight.

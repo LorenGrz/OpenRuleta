@@ -19,7 +19,7 @@ test("exactly one ball, the winner, lands in the prize bin for every size and se
       const winnerIndex = seed % count;
       const plan = generatePlinkoPaths({
         count,
-        winnerIndex,
+        winners: [winnerIndex],
         rows: ROWS,
         seed,
       });
@@ -40,7 +40,7 @@ test("every path is valid: one L/R per row and a bin inside the board", () => {
     for (const seed of SEEDS) {
       const plan = generatePlinkoPaths({
         count,
-        winnerIndex: count - 1,
+        winners: [count - 1],
         rows: ROWS,
         seed,
       });
@@ -64,19 +64,19 @@ test("every path is valid: one L/R per row and a bin inside the board", () => {
 test("same seed gives the same paths; different seeds differ", () => {
   const a = generatePlinkoPaths({
     count: 80,
-    winnerIndex: 3,
+    winners: [3],
     rows: ROWS,
     seed: 99,
   });
   const b = generatePlinkoPaths({
     count: 80,
-    winnerIndex: 3,
+    winners: [3],
     rows: ROWS,
     seed: 99,
   });
   const c = generatePlinkoPaths({
     count: 80,
-    winnerIndex: 3,
+    winners: [3],
     rows: ROWS,
     seed: 100,
   });
@@ -88,7 +88,7 @@ test("same seed gives the same paths; different seeds differ", () => {
 test("works with the minimum board of 2 rows", () => {
   const plan = generatePlinkoPaths({
     count: 2,
-    winnerIndex: 1,
+    winners: [1],
     rows: 2,
     seed: 5,
   });
@@ -99,19 +99,19 @@ test("works with the minimum board of 2 rows", () => {
 // Bad input must fail loudly instead of drawing a board with no winner.
 test("rejects invalid pools and boards", () => {
   assert.throws(
-    () => generatePlinkoPaths({ count: 0, winnerIndex: 0, rows: 12, seed: 1 }),
+    () => generatePlinkoPaths({ count: 0, winners: [0], rows: 12, seed: 1 }),
     RangeError,
   );
   assert.throws(
-    () => generatePlinkoPaths({ count: 3, winnerIndex: 3, rows: 12, seed: 1 }),
+    () => generatePlinkoPaths({ count: 3, winners: [3], rows: 12, seed: 1 }),
     RangeError,
   );
   assert.throws(
-    () => generatePlinkoPaths({ count: 3, winnerIndex: -1, rows: 12, seed: 1 }),
+    () => generatePlinkoPaths({ count: 3, winners: [-1], rows: 12, seed: 1 }),
     RangeError,
   );
   assert.throws(
-    () => generatePlinkoPaths({ count: 3, winnerIndex: 0, rows: 11, seed: 1 }),
+    () => generatePlinkoPaths({ count: 3, winners: [0], rows: 11, seed: 1 }),
     RangeError,
   );
 });
@@ -125,7 +125,7 @@ test("drop times fit the budget and the winner drops last", () => {
       const winnerIndex = Math.floor(count / 2);
       const starts = plinkoDropTimes({
         count,
-        winnerIndex,
+        winners: [winnerIndex],
         totalMs,
         fallMs,
         maxBatches: 16,
@@ -145,11 +145,56 @@ test("drop times fit the budget and the winner drops last", () => {
 test("a budget shorter than the fall drops everyone at 0", () => {
   const starts = plinkoDropTimes({
     count: 5,
-    winnerIndex: 2,
+    winners: [2],
     totalMs: 300,
     fallMs: 600,
     maxBatches: 4,
     seed: 1,
   });
   assert.deepEqual(starts, [0, 0, 0, 0, 0]);
+});
+
+// Several winners: all of them, and only them, in the prize bin.
+test("every winner, and only the winners, land in the prize bin", () => {
+  for (const seed of SEEDS) {
+    const winners = [7, 2, 40, 13];
+    const plan = generatePlinkoPaths({ count: 50, winners, rows: ROWS, seed });
+    const inPrize = plan.paths
+      .map((p, i) => (p.bin === plan.prizeBin ? i : -1))
+      .filter((i) => i >= 0);
+    assert.deepEqual(
+      inPrize,
+      [...winners].sort((a, b) => a - b),
+    );
+  }
+});
+
+// Winners fall in draw order at spread moments, the last one last of all.
+test("several winners drop in draw order, the last at the end of the window", () => {
+  const totalMs = 9000;
+  const fallMs = 2800;
+  const winners = [30, 4, 17, 9, 22];
+  for (const seed of SEEDS) {
+    const starts = plinkoDropTimes({
+      count: 60,
+      winners,
+      totalMs,
+      fallMs,
+      maxBatches: 16,
+      seed,
+    });
+    const times = winners.map((w) => starts[w]);
+    for (let k = 1; k < times.length; k++) {
+      assert.ok(times[k] > times[k - 1], `winner ${k} drops after ${k - 1}`);
+    }
+    assert.equal(times.at(-1), totalMs - fallMs);
+    assert.equal(Math.max(...starts), totalMs - fallMs);
+  }
+});
+
+test("rejects repeated winners", () => {
+  assert.throws(
+    () => generatePlinkoPaths({ count: 5, winners: [1, 1], rows: 12, seed: 1 }),
+    RangeError,
+  );
 });

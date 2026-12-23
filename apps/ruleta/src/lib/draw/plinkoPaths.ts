@@ -9,7 +9,7 @@ export type PlinkoPlan = {
   rows: number;
   /** Bins under the board: `rows + 1`, indexed left to right. */
   bins: number;
-  /** The single golden bin, dead centre. */
+  /** The golden bin, dead centre: the winners, and only them, land there. */
   prizeBin: number;
   /** One path per participant, same order as the pool. */
   paths: PlinkoPath[];
@@ -17,41 +17,43 @@ export type PlinkoPlan = {
 
 export type PlinkoPathOptions = {
   count: number;
-  winnerIndex: number;
+  /** Pool indices of the winners, distinct, in draw order. */
+  winners: readonly number[];
   /** Peg rows. Must be even so the board has a centre bin. */
   rows: number;
   seed: number;
 };
 
-function assertPool(count: number, winnerIndex: number): void {
+function assertPool(count: number, winners: readonly number[]): void {
   if (!Number.isInteger(count) || count < 1) {
     throw new RangeError(`count must be a positive integer, got ${count}`);
   }
-  if (
-    !Number.isInteger(winnerIndex) ||
-    winnerIndex < 0 ||
-    winnerIndex >= count
-  ) {
-    throw new RangeError(
-      `winnerIndex ${winnerIndex} out of range [0, ${count})`,
-    );
+  if (winners.length < 1) throw new RangeError("winners must not be empty");
+  for (const w of winners) {
+    if (!Number.isInteger(w) || w < 0 || w >= count) {
+      throw new RangeError(`winner ${w} out of range [0, ${count})`);
+    }
+  }
+  if (new Set(winners).size !== winners.length) {
+    throw new RangeError("winners must be distinct");
   }
 }
 
 /**
  * Deterministic plinko trajectories. The bin of a path is its number of "R"
  * moves (a Galton board), so every path stays inside the triangle by
- * construction. Only `winnerIndex` gets exactly `rows / 2` rights and lands in
+ * construction. Only the `winners` get exactly `rows / 2` rights and land in
  * the prize bin; any loser that would land there gets one move flipped, which
- * sends it to a neighbouring bin — a near miss, never a second winner.
+ * sends it to a neighbouring bin — a near miss, never an extra winner.
  */
 export function generatePlinkoPaths({
   count,
-  winnerIndex,
+  winners,
   rows,
   seed,
 }: PlinkoPathOptions): PlinkoPlan {
-  assertPool(count, winnerIndex);
+  assertPool(count, winners);
+  const isWinner = new Set(winners);
   if (!Number.isInteger(rows) || rows < 2 || rows % 2 !== 0) {
     throw new RangeError(`rows must be an even integer >= 2, got ${rows}`);
   }
@@ -61,7 +63,7 @@ export function generatePlinkoPaths({
 
   for (let i = 0; i < count; i++) {
     let moves: PlinkoMove[];
-    if (i === winnerIndex) {
+    if (isWinner.has(i)) {
       const half: PlinkoMove[] = Array.from({ length: rows }, (_, k) =>
         k < prizeBin ? "R" : "L",
       );
@@ -85,7 +87,8 @@ export function countRights(moves: readonly PlinkoMove[]): number {
 
 export type PlinkoDropOptions = {
   count: number;
-  winnerIndex: number;
+  /** Pool indices of the winners, distinct, in draw order. */
+  winners: readonly number[];
   /** Whole animation budget: the last ball lands by then. */
   totalMs: number;
   /** Time one ball takes from the top to its bin. */
@@ -95,27 +98,31 @@ export type PlinkoDropOptions = {
   seed: number;
 };
 
+/** Share of the drop window before the first of several winners can fall. */
+const FIRST_WINNER_AT = 0.15;
+
 /**
  * Start time (ms) of every ball. Balls fall in staggered batches so even
- * 300 participants finish within `totalMs`; the winner always drops last.
+ * 300 participants finish within `totalMs`. The winners drop in draw order at
+ * spread, slightly random moments, the last one last of all (a single winner
+ * simply drops last).
  */
 export function plinkoDropTimes({
   count,
-  winnerIndex,
+  winners,
   totalMs,
   fallMs,
   maxBatches,
   seed,
 }: PlinkoDropOptions): number[] {
-  assertPool(count, winnerIndex);
+  assertPool(count, winners);
   const rng = createRng(seed ^ 0x9e3779b9);
   const window = Math.max(0, totalMs - fallMs);
   const starts = new Array<number>(count).fill(0);
-  starts[winnerIndex] = window;
-  if (count === 1) return starts;
+  const isWinner = new Set(winners);
 
   const losers = shuffled(
-    [...Array(count).keys()].filter((i) => i !== winnerIndex),
+    [...Array(count).keys()].filter((i) => !isWinner.has(i)),
     rng,
   );
   const batches = Math.max(1, Math.min(losers.length, Math.floor(maxBatches)));
@@ -126,6 +133,16 @@ export function plinkoDropTimes({
   losers.forEach((ball, order) => {
     const batch = Math.floor(order / perBatch);
     starts[ball] = Math.min(window, batch * gap + rng() * spread);
+  });
+
+  // Evenly spaced from FIRST_WINNER_AT to the end of the window, each moved
+  // by up to 30% of the spacing: the order holds, the rhythm is not regular.
+  const w = winners.length;
+  const spacing = (window * (1 - FIRST_WINNER_AT)) / w;
+  winners.forEach((ball, k) => {
+    const at = window * FIRST_WINNER_AT + spacing * (k + 1);
+    const jitter = k === w - 1 ? 0 : (rng() - 0.5) * 0.6 * spacing;
+    starts[ball] = Math.min(window, Math.max(0, at + jitter));
   });
   return starts;
 }

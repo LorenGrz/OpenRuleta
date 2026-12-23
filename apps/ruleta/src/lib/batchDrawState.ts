@@ -8,8 +8,8 @@ import { redrawSlot } from "./redrawSlot.ts";
 type Entry = { id: string };
 
 /**
- * A drawn batch awaiting confirmation. `slots` keeps the draw order (slot 0
- * is the winner the animation landed on); a place is addressed by its index
+ * A drawn batch awaiting confirmation. `slots` keeps the draw order (the
+ * order the animation showed the winners in); a place is addressed by its index
  * and is `null` when it was redrawn with nobody left to draw.
  */
 export type BatchOf<Z, P> = { prize: Z; slots: (P | null)[] };

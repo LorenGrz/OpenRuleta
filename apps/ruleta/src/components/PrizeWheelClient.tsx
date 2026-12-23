@@ -131,9 +131,11 @@ export function PrizeWheelClient() {
           <div className="flex min-h-0 w-full flex-1 items-center justify-center [container-type:size]">
             <WheelMode
               pool={drawInFlight ? draw.pool : prizes}
-              winnerIndex={drawInFlight ? draw.winnerIndex : null}
+              winnerIndices={drawInFlight ? [draw.winnerIndex] : null}
               runId={draw?.runId ?? 0}
+              onWinner={() => {}}
               onSettled={handleSettled}
+              stopped={false}
               sound={sound}
               reducedMotion={reducedMotion}
               fills={pw.segmentFills}

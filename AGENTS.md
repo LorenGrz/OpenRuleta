@@ -69,7 +69,8 @@ type-checked. What lives here:
   `grid`, `plinko`), the live "under the pointer" caption, `winColor` / `winInk`
   (the winning moment in every mode) and `plinko.*` (`prizeLabel`, `outLabel`,
   `tickerHeading`, `boardAriaLabel`, `pegColor`, `ballColors`, `ballInk`).
-  `wheelDurationMs` also paces the slot and grid modes.
+  `wheelDurationMs` also paces the slot and grid modes, and is the first
+  step of a multi-winner draw (the next ones are short, ADR 0005).
 - `ruleta.prizeWheel.*` — the stand "Prize wheel" app mode (an alternative to the
   raffle; no participants, no database): `title` (heading above the wheel),
   `defaultPrizes[]` (`{ id, name, weight }`: unique ids, 2-16 prizes, at least one
@@ -106,6 +107,9 @@ last]` (the third colour only paints the last segment when the count is odd)
   selector shows only the chosen prize's name), `chosenPrize` (`{name}`:
   the chosen prize's whole name, under the bar while it has units left;
   a sold-out prize is named by `soldOutHint` instead).
+  Animation of a multi-winner draw: `railHeading` (`{n}` / `{total}`: the
+  winners rail beside the wheel, slot and grid) and `skip` (the Spin button
+  while it animates: opens the reveal at once).
   Reveal: `revealHeading` (`{prize}` / `{n}`), `revealHeadingOne`
   (`{prize}`), `cardAriaLabel` (`{n}` / `{total}`), `absentRedraw`,
   `absentRedrawAriaLabel` (`{name}`), `emptySlot` (a place left empty when

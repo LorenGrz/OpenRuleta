@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 
-import { fitFontSize } from "./slotReel.ts";
+import { fitFontSize, planSlotReelFrom, slotIndexAt } from "./slotReel.ts";
 
 test("fitFontSize fills the container exactly when that lands inside the range", () => {
   // A name measured at 0.5px per 1px of font size needs a 200px font to
@@ -32,4 +32,19 @@ test("fitFontSize defaults to the max for degenerate measurements", () => {
 test("fitFontSize is zero when the caller passes a non-positive max", () => {
   assert.equal(fitFontSize(0.5, 100, 10, 0), 0);
   assert.equal(fitFontSize(0.5, 100, 10, -5), 0);
+});
+
+// A follow-up spin starts where the reel rests and stops on the next winner.
+test("planSlotReelFrom starts on the resting name and ends on the winner", () => {
+  for (const [count, from, winner] of [
+    [10, 3, 7],
+    [10, 7, 3],
+    [5, 2, 2],
+    [1, 0, 0],
+  ]) {
+    const plan = planSlotReelFrom(count, from, winner, 12);
+    assert.equal(slotIndexAt(plan, 0), from);
+    assert.equal(slotIndexAt(plan, plan.steps), winner);
+    assert.ok(plan.steps >= 12 && plan.steps < 12 + count);
+  }
 });

@@ -316,6 +316,13 @@ export type BatchDrawConfig = {
     absentRedraw: string;
     /** Accessible name of that button. Placeholder: {name}. */
     absentRedrawAriaLabel: string;
+    /**
+     * Card button: the winner gives the prize away. Draws someone else for
+     * that place; the donor stays in the draw for the next prizes.
+     */
+    donatedRedraw: string;
+    /** Accessible name of that button. Placeholder: {name}. */
+    donatedRedrawAriaLabel: string;
     /** A redrawn place with nobody left to draw (the rest can still be confirmed). */
     emptySlot: string;
     confirmAll: string;
@@ -871,6 +878,9 @@ export const siteConfig = defineSiteConfig({
         cardAriaLabel: "Winner {n} of {total}",
         absentRedraw: "Redraw",
         absentRedrawAriaLabel: "Redraw: {name} is absent",
+        donatedRedraw: "Donated",
+        donatedRedrawAriaLabel:
+          "Redraw: {name} gave the prize away and stays in the draw",
         emptySlot: "Nobody left to draw.",
         confirmAll: "Confirm all",
         confirming: "Confirming…",

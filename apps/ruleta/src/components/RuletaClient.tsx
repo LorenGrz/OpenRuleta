@@ -44,7 +44,7 @@ import {
 } from "@/components/useBatchDraw";
 import { useSoundPreference } from "@/components/useSoundPreference";
 import { downloadCsv, toCsv } from "@/lib/csv";
-import { planAbsent } from "@/lib/batchDrawState";
+import { planRedraw, type RedrawReason } from "@/lib/batchDrawState";
 import {
   chosenPrizeText,
   countLabelText,
@@ -400,14 +400,18 @@ export function RuletaClient({ skipIds, setSkipIds }: Props) {
     if (w) setModalWinner(w);
   }
 
-  // "Absent → redraw": the absentee joins the skipped (they survive a mode
-  // switch, like "remove and draw again") and only their place is redrawn.
-  function markAbsent(index: number) {
+  // "Redraw" (absent): the absentee joins the skipped (they survive a mode
+  // switch, like "remove and draw again"). "Donated": the winner gives the
+  // prize away and stays in the pool for the next one. Either way only their
+  // place is redrawn, and never with them again in this batch.
+  function redrawPlace(index: number, reason: RedrawReason) {
     const batch = batchDraw.batch;
     if (!batch || batchDraw.confirming) return;
-    const plan = planAbsent(batch.slots, index, skipIds);
+    const plan = planRedraw(batch.slots, index, skipIds, reason);
     if (!plan) return;
-    setSkipIds((s) => new Set(s).add(plan.absentId));
+    if (reason === "absent") {
+      setSkipIds((s) => new Set(s).add(plan.leavingId));
+    }
     // `skipIds` is not updated until the next render: `plan.skipIds` already
     // holds the absentee. The replacement is drawn inside the state update.
     batchDraw.replaceSlot(index, activePool, plan.skipIds);
@@ -897,7 +901,8 @@ export function RuletaClient({ skipIds, setSkipIds }: Props) {
           error={batchDraw.error}
           reducedMotion={reducedMotion}
           onConfirm={confirmBatch}
-          onAbsent={markAbsent}
+          onAbsent={(i) => redrawPlace(i, "absent")}
+          onDonated={(i) => redrawPlace(i, "donated")}
           onCancel={batchDraw.discard}
         />
       )}
